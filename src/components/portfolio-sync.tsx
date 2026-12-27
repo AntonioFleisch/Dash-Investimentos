@@ -1,19 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 
 export function PortfolioSync({ portfolio }: { portfolio: string }): null {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     const channel = new BroadcastChannel("carteira");
     channel.onmessage = (event) => {
-      if (event.data !== portfolio) router.refresh();
+      if (event.data !== portfolio) startTransition(() => router.refresh());
     };
-    channel.postMessage(portfolio);
+    if (!pending) channel.postMessage(portfolio);
     return () => channel.close();
-  }, [portfolio, router]);
+  }, [portfolio, pending, router]);
 
   return null;
 }

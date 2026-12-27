@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
+import { useActionState, useTransition, type TransitionStartFunction } from "react";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -8,8 +8,10 @@ import {
 import { Button } from "@/components/ui/button";
 import type { Operation } from "./form";
 
-function DeleteActions({ id, deleteAction }: { id: string; deleteAction: Operation }) {
-  const [result, action, pending] = useActionState(
+function DeleteActions({ id, deleteAction, pending, startTransition }: {
+  id: string; deleteAction: Operation; pending: boolean; startTransition: TransitionStartFunction;
+}) {
+  const [result, action] = useActionState(
     (_: unknown, data: FormData) => deleteAction(data), null,
   );
 
@@ -29,7 +31,11 @@ function DeleteActions({ id, deleteAction }: { id: string; deleteAction: Operati
 export function DeleteButton({ id, description, pair, deleteAction }: {
   id: string; description: string; pair: boolean; deleteAction: Operation;
 }) {
-  return <AlertDialog>
+  const [pending, startTransition] = useTransition();
+
+  return <AlertDialog onOpenChange={(open, details) => {
+    if (!open && pending) details.cancel();
+  }}>
     <AlertDialogTrigger render={<Button variant="ghost" size="sm" className="text-destructive" />}>
       Excluir
     </AlertDialogTrigger>
@@ -41,7 +47,7 @@ export function DeleteButton({ id, description, pair, deleteAction }: {
           {pair && <span className="mt-2 block">As duas pernas da transferência serão excluídas juntas.</span>}
         </AlertDialogDescription>
       </AlertDialogHeader>
-      <DeleteActions id={id} deleteAction={deleteAction} />
+      <DeleteActions id={id} deleteAction={deleteAction} pending={pending} startTransition={startTransition} />
     </AlertDialogContent>
   </AlertDialog>;
 }
