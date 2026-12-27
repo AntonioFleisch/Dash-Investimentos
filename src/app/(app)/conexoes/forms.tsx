@@ -4,6 +4,7 @@ import { CircleAlert, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { useReady } from "@/components/use-ready";
 import type { ActionResult } from "@/lib/action-result";
 import { B3_ACCEPTED_EXTENSION, B3_MAX_BYTES } from "@/lib/connectors/limits";
 import { deleteDemoData, syncConnector } from "./actions";
@@ -16,6 +17,7 @@ function Feedback({ result }: { result: ActionResult | null }) {
 }
 
 export function UploadForm({ disabled, genericError }: { disabled: boolean; genericError: string }) {
+  const ready = useReady();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState("");
@@ -50,9 +52,9 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
       <label htmlFor="arquivo" className="text-xs font-medium">Extrato B3 (.xlsx, até 4 MB)</label>
       <div className="flex flex-wrap items-center gap-2">
         <input id="arquivo" name="arquivo" type="file" accept={B3_ACCEPTED_EXTENSION} required
-          disabled={disabled || pending} onChange={() => setMessage("")}
+          disabled={disabled || pending || !ready} onChange={() => setMessage("")}
           className="control min-w-0 flex-1 basis-56 truncate file:mr-2 file:font-semibold disabled:opacity-50" />
-        <Button type="submit" disabled={disabled || pending}>
+        <Button type="submit" disabled={disabled || pending || !ready}>
           <Upload aria-hidden />{pending ? "Enviando…" : "Enviar arquivo"}
         </Button>
       </div>
@@ -62,6 +64,7 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
 }
 
 export function SyncForm({ disabled }: { disabled: boolean }) {
+  const ready = useReady();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
 
@@ -77,7 +80,7 @@ export function SyncForm({ disabled }: { disabled: boolean }) {
   return (
     <form onSubmit={submit} className="space-y-2">
       <input type="hidden" name="connectorId" value="mercado_bitcoin" />
-      <Button type="submit" disabled={disabled || pending}>
+      <Button type="submit" disabled={disabled || pending || !ready}>
         <RefreshCw aria-hidden />{pending ? "Sincronizando…" : "Sincronizar"}
       </Button>
       <Feedback result={result} />

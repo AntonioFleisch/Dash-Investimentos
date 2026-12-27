@@ -31,6 +31,7 @@ export default async function Institutions({ searchParams }: { searchParams: Pro
           const institution = ds.institutions.find((item) => item.id === id)!;
           const query = filtersToSearchParams({ ...filters, agrupamento: [id] });
           if (group) query.set("agrupar", group);
+          const excluded = filters.agrupamento && !filters.agrupamento.includes(id);
           const total = valuation.porAgrupamento.find((g) => g.agrupamento === id);
           const rows = valuation.posicoes.filter((p) => p.agrupamento === id);
           const missing = rows.filter((p) => p.valor === null).length;
@@ -55,11 +56,15 @@ export default async function Institutions({ searchParams }: { searchParams: Pro
                 <ArrowUpRight size={20} className="text-muted-foreground" aria-hidden />
               </div>
               <div className="space-y-1">
-                <p className="text-2xl font-bold tracking-tight">{total ? positionValue(value) : "Sem posições"}</p>
-                <p className="text-muted-foreground">
-                  {total && value !== null && all.patrimonio !== "0" && shareLabel(value, all.patrimonio) + " da carteira · "}
-                  {rows.length} {rows.length === 1 ? "posição" : "posições"}
+                <p className="text-2xl font-bold tracking-tight">
+                  {excluded ? "Fora do filtro" : total ? positionValue(value) : "Sem posições"}
                 </p>
+                {!excluded && (
+                  <p className="text-muted-foreground">
+                    {total && value !== null && all.patrimonio !== "0" && shareLabel(value, all.patrimonio) + " da carteira · "}
+                    {rows.length} {rows.length === 1 ? "posição" : "posições"}
+                  </p>
+                )}
                 {missing > 0 && <p className="warning"><CircleAlert size={14} />{missing} sem avaliação</p>}
                 {stale > 0 && <p className="warning"><Clock3 size={14} />{stale} {stale === 1 ? "desatualizada" : "desatualizadas"}</p>}
               </div>

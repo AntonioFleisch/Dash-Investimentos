@@ -1,6 +1,7 @@
 import { ChartNoAxesColumn, FlaskConical, LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { Navigation, ThemeToggle } from "@/components/navigation";
+import { PortfolioSync } from "@/components/portfolio-sync";
 import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/auth/actions";
 import { requireSession } from "@/lib/auth/session";
@@ -12,6 +13,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const portfolio = await getSelectedPortfolio();
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[218px_minmax(0,1fr)]">
+      <PortfolioSync portfolio={portfolio} />
       <aside className="sticky top-0 z-20 grid grid-cols-[1fr_auto] items-center gap-3 border-b bg-card p-3 lg:flex lg:h-dvh lg:flex-col lg:items-stretch lg:gap-7 lg:border-r lg:border-b-0 lg:py-7 lg:px-4">
         <div className="flex items-center gap-2 text-lg font-bold tracking-tight lg:pl-1">
           <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
