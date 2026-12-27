@@ -37,3 +37,25 @@ it("trata erros do pool sem registrar detalhes da conexão", async () => {
     await pool.end();
   }
 });
+
+const fakeUrl = "postgresql://user:senhaFicticia@localhost/test";
+
+it.each([
+  ["aspas", `'${fakeUrl}'`],
+  ["comando psql", `psql '${fakeUrl}'`],
+  ["cerquilha na senha", fakeUrl.replace("senhaFicticia", "senha#Ficticia")],
+  ["protocolo HTTPS", fakeUrl.replace("postgresql://", "https://")],
+  ["texto vazio", ""],
+])("recusa URL inválida sem expor a conexão no erro (%s)", (_, url) => {
+  try {
+    createDb(url);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    expect(error.message).toBe("DATABASE_URL inválida");
+    expect(error).not.toHaveProperty("cause");
+    expect(Reflect.ownKeys(error).sort()).toEqual(["message", "stack"]);
+    expect(error.stack).not.toMatch(/postgres(ql)?:\/\/|https:\/\/|senha#?Ficticia/);
+    return;
+  }
+  expect.fail("A URL deveria ter sido recusada");
+});
