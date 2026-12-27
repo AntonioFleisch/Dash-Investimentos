@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { redirect } from "next/navigation";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/(app)/conexoes/b3/upload/route";
@@ -83,16 +84,18 @@ it("distingue a falha interna de importFile de uma falha no banco", async () => 
   await check(await POST(request(new File(["teste"], "teste.xlsx"))), 400, "Não foi possível executar o conector.");
 });
 
-it("aceita 4 MB, guarda apenas metadados e não grava em disco nem cria posições ou movimentações", async () => {
+it("aceita 4 MB, guarda apenas metadados e não grava em disco nem cria posições ou movimentações", async ({ onTestFinished }) => {
   const bytes = new Uint8Array(B3_MAX_BYTES);
   const req = request(new File([bytes], "limite.xlsx"));
   const writes = [
     vi.spyOn(fs, "writeFile"), vi.spyOn(fs, "writeFileSync"),
-    vi.spyOn(fs.promises, "writeFile"), vi.spyOn(fs, "createWriteStream"),
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined), vi.spyOn(fs, "createWriteStream"),
   ];
+  syncBuiltinESMExports();
+  onTestFinished(syncBuiltinESMExports); // Depois de restoreAllMocks no afterEach.
   await check(await POST(req), 200,
     "Recebido, mas a importação ainda não está implementada. Nenhum dado foi gravado.", "nao_implementado");
-  for (const write of writes) expect(write).not.toHaveBeenCalled();
+  for (const write of writes) expect(write.mock.calls.length).toBe(0);
   expect((await listSyncRuns(db, "pessoal", 1))[0]).toMatchObject({
     connectorId: "b3_import", resultado: "nao_implementado", registrosProcessados: 0,
     arquivoNome: "limite.xlsx", arquivoTamanho: B3_MAX_BYTES, arquivoHash: createHash("sha256").update(bytes).digest("hex"),
@@ -102,9 +105,11 @@ it("aceita 4 MB, guarda apenas metadados e não grava em disco nem cria posiçõ
 });
 
 it("com cookie, protege SQL, valores e nome do arquivo na resposta e nos logs", async () => {
-  const logs = (["error", "warn", "log"] as const).map((key) => vi.spyOn(console, key).mockImplementation(() => {}));
+  const logs = (["error", "warn", "log", "info", "debug"] as const).map((key) => vi.spyOn(console, key).mockImplementation(() => {}));
+  const file = new File(["valor-7812"], "sigilo-9123.xlsx");
+  expect((await POST(request(file))).status).toBe(200);
   vi.spyOn(db, "update").mockImplementationOnce(() => { throw new Error("UPDATE sync_runs SET arquivo_nome = 'sigilo-9123.xlsx'"); });
-  await check(await POST(request(new File(["valor-7812"], "sigilo-9123.xlsx"))), 500, GENERIC_ERROR);
+  await check(await POST(request(file)), 500, GENERIC_ERROR);
   expect(get).toHaveBeenCalledWith("carteira");
   for (const log of logs) {
     for (const args of log.mock.calls) expect(args).toEqual(["Falha ao executar a operação."]);
