@@ -44,6 +44,8 @@ it.each([
   ["aspas", `'${fakeUrl}'`],
   ["comando psql", `psql '${fakeUrl}'`],
   ["cerquilha na senha", fakeUrl.replace("senhaFicticia", "senha#Ficticia")],
+  ["barra invertida na senha", fakeUrl.replace("senhaFicticia", "senha\\Ficticia")],
+  ["quebra de linha no host e espaço final", fakeUrl.replace("localhost", "local\nhost") + " "],
   ["protocolo HTTPS", fakeUrl.replace("postgresql://", "https://")],
   ["texto vazio", ""],
 ])("recusa URL inválida sem expor a conexão no erro (%s)", (_, url) => {
