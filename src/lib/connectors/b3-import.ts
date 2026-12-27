@@ -3,6 +3,11 @@ import { createHash } from "node:crypto";
 import { emptyResult, type Connector } from "./base";
 import { B3_ACCEPTED_EXTENSION, B3_MAX_BYTES } from "./limits";
 
+export const getCapabilities: Connector["getCapabilities"] = () => ({
+  capacidade: "nao_implementado", sincronizar: false, importarArquivo: true, lancamentoManual: false,
+  instituicoes: ["rico", "tesouro_direto"], descricao: "O arquivo é validado, mas a importação ainda não está implementada.",
+});
+
 export const importFile: NonNullable<Connector["importFile"]> = async (_, { nome, bytes }) => {
   if (!nome.toLowerCase().endsWith(B3_ACCEPTED_EXTENSION)) {
     return emptyResult("Envie um arquivo .xlsx.");

@@ -14,7 +14,7 @@ export type TipoMovimentacao =
   | "compra" | "venda" | "aporte" | "resgate" | "provento"
   | "taxa" | "transferencia" | "evento_corporativo" | "ajuste_manual";
 export type Fluxo = "externo" | "interno" | "nenhum";
-export type PriceSource = "simulado";
+export type PriceSource = "simulado" | "b3" | "brapi" | "tesouro" | "mercado_bitcoin";
 
 export interface Institution {
   id: InstitutionId;

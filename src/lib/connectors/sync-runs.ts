@@ -37,7 +37,7 @@ export async function runConnector(
   const { arquivoHash, arquivoNome } = result.metadados;
   await ctx.db.update(syncRuns).set({
     resultado: result.resultado, finalizadoEm: new Date(),
-    registrosProcessados: result.transacoes.length + result.posicoes.length,
+    registrosProcessados: result.lote.transacoes.length + result.lote.posicoes.length,
     erro: result.resultado === "erro" ? failure : null,
     arquivoHash, arquivoNome,
     arquivoTamanho: arquivoHash && action !== "sync" ? action.file.bytes.length : null,
