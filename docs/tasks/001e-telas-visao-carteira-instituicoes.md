@@ -47,6 +47,7 @@ Entregar a casca navegável do app (layout, navegação, tema claro/escuro, sele
 | `/` | src/app/(app)/page.tsx | Visão geral |
 | `/carteira` | src/app/(app)/carteira/page.tsx | Carteira |
 | `/instituicoes` | src/app/(app)/instituicoes/page.tsx | Instituições |
+
 Links da navegação para `/ativos/[id]`, `/movimentacoes`, `/conexoes` e `/lancamentos` já aparecem; as páginas são criadas em 001g, 001h e 001i (até lá, 404 é aceitável).
 
 ### Seleção de carteira — src/lib/portfolio-selection.ts (`import 'server-only'`)
@@ -101,7 +102,7 @@ Variação "no mês": de `endOfMonth(mês anterior)` até refDate. "Em 12 meses"
 
 **Carteira**
 - Filtros: natureza, classe, exposição, agrupamento, indexador (search params; combináveis). Agrupar por qualquer uma das dimensões (search param `agrupar`), com subtotal por grupo.
-- Posições de caixa aparecem como linhas "Saldo em conta — <conta>" (classe Caixa, sem link, quantidade e preço não aplicáveis); caixa negativo mostra "Sem avaliação" com o alerta "Saldo calculado negativo — faltam movimentações de depósito".
+- Posições de caixa aparecem como linhas `Saldo em conta — <conta>` (classe Caixa, sem link, quantidade e preço não aplicáveis); caixa negativo mostra "Sem avaliação" com o alerta "Saldo calculado negativo — faltam movimentações de depósito".
 - Ordem fixa, que não depende da ordem do banco: grupos e linhas do maior valor para o menor, sem avaliação no fim; empate entre grupos pela ordem de `filterValues`, entre linhas por nome (pt-BR) e depois por conta.
 - O mesmo ativo em mais de uma conta mostra a descrição da conta em texto secundário (aqui e em Maiores posições); sem isso, as linhas ficam idênticas.
 - Colunas: Ativo (nome, link), Classe, Instituição (agrupamento de exibição; custodiante em texto secundário quando diferente), Quantidade, Preço médio ("—" quando não calculável, com dica "Não é custo fiscal"; o texto de apoio é "Não calculável" em ativo de mercado e "Não aplicável" em renda fixa e caixa), Preço atual ou valor de referência (com data), Valor da posição, % da carteira (sobre a base avaliada).

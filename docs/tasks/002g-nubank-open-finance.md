@@ -26,7 +26,7 @@ Trazer os RDBs do Nubank para a carteira Pessoal com o botão Sincronizar, em Co
 - .env.example e README.md (alterar)
 - tests/connectors/pluggy.test.ts, tests/connectors/nubank-batch.test.ts e tests/db/connector-migration.test.ts (criar)
 - tests/domain/valuation.test.ts, tests/app/conexoes-actions.test.ts e tests/app/connections-screens.test.ts (só acrescentar testes)
-- tests/app/position-row.test.ts e tests/app/forms-ready.test.ts (alterar — só os dois testes da seção 8)
+- tests/app/position-row.test.ts, tests/app/forms-ready.test.ts, tests/db/schema.test.ts e tests/db/queries.test.ts (alterar — só os quatro testes da seção 8)
 
 ## O que a Pluggy devolve
 Base: `https://api.pluggy.ai`. Documentação: [autenticação](https://docs.pluggy.ai/en/docs/authentication.md), [estados da conexão](https://docs.pluggy.ai/en/docs/connections/item-lifecycle.md), [aplicações](https://docs.pluggy.ai/en/docs/products/investments.md) e [lançamentos](https://docs.pluggy.ai/en/docs/products/investment-transactions.md).
@@ -120,15 +120,15 @@ Função pura. Entram as aplicações `FIXED_INCOME` em BRL com `subtype` `CDB` 
   - Vencimento: nulo quando há resgate diário (`gracePeriodDate` não é depois de `issueDate`) ou quando `dueDate` não veio. Senão, o dia de `dueDate` em São Paulo.
   - Remuneração, com zero tratado como ausente:
 
-| `rateType` e `rate` | `fixedAnnualRate` | `indexador` | Nome |
-| --- | --- | --- | --- |
-| `CDI`, 107.5 | ausente | `cdi` | RDB Nubank 107,5% do CDI |
-| `SELIC`, 100 | ausente | `selic` | RDB Nubank 100% da Selic |
-| `IPCA`, 100 | 6.25 | `ipca` | RDB Nubank 100% do IPCA + 6,25% ao ano |
-| `IPCA`, sem percentual | 6.25 | `ipca` | RDB Nubank IPCA + 6,25% ao ano |
-| outro índice, 100 | ausente | `outros` | RDB Nubank 100% de IGPM |
-| sem índice | 12.5 | `prefixado` | RDB Nubank 12,5% ao ano |
-| sem índice | ausente | `desconhecido` | RDB Nubank sem a taxa informada |
+    | `rateType` e `rate` | `fixedAnnualRate` | `indexador` | Nome |
+    | --- | --- | --- | --- |
+    | `CDI`, 107.5 | ausente | `cdi` | RDB Nubank 107,5% do CDI |
+    | `SELIC`, 100 | ausente | `selic` | RDB Nubank 100% da Selic |
+    | `IPCA`, 100 | 6.25 | `ipca` | RDB Nubank 100% do IPCA + 6,25% ao ano |
+    | `IPCA`, sem percentual | 6.25 | `ipca` | RDB Nubank IPCA + 6,25% ao ano |
+    | outro índice, 100 | ausente | `outros` | RDB Nubank 100% de IGPM |
+    | sem índice | 12.5 | `prefixado` | RDB Nubank 12,5% ao ano |
+    | sem índice | ausente | `desconhecido` | RDB Nubank sem a taxa informada |
 
   - Com vencimento, o nome termina em ", vence em 02/06/2027". No CDB, começa com "CDB" e o nome do emissor.
   - `percentualIndexador` recebe `rate`. A taxa fixa vai para `spread` quando há índice e para `taxaContratada` quando não há. `emissor` é o `issuer`; natureza renda fixa, exposição nacional, BRL.
@@ -165,9 +165,11 @@ Em `valueFixedIncome`, a posição cujo saldo mais recente é zero passa a `zera
 - README, fim da seção 7: "As chaves `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` são opcionais e servem para ler os RDBs do Nubank. No [Pluggy Passport](https://meu.pluggy.ai), conecte o Nubank, abra **Acesso à API**, libere essa conexão e copie os três valores. O segredo vence em 180 dias. A Pluggy guarda uma cópia de tudo o que você autorizar no Nubank, inclusive conta e cartão. O app só pede as aplicações."
 
 ### 8. Testes existentes que mudam
-Só estes dois:
+Só estes quatro:
 - position-row.test.ts, "distingue zero confirmado…": incluir um aporte no RDB depois do saldo zero. As conferências continuam iguais.
 - forms-ready.test.ts, "desabilita Sincronizar antes da hidratação": passar `connectorId`.
+- schema.test.ts, "aplica as migrations e cria os dados de referência": acrescentar `pluggy` à lista de conectores.
+- queries.test.ts, "isola carteiras com o mesmo ticker…": o total de conectores passa de 4 para 5. O de instituições continua 4.
 
 ## Fora de escopo
 - Conta, cartão, outros produtos e outras instituições da Pluggy, inclusive a Rico.
@@ -186,7 +188,7 @@ Só estes dois:
 - [ ] Todo pedido vai para `https://api.pluggy.ai`, inclusive quando `next` aponta para outro endereço, que é recusado.
 - [ ] RDB com saldo zero sai da Carteira. Com movimentação depois do saldo zero, continua nela, com o alerta.
 - [ ] Nenhum valor passa por number. Nenhuma chave ou corpo de resposta em erro, aviso, log ou banco.
-- [ ] Só os dois testes da seção 8 foram alterados.
+- [ ] Só os quatro testes da seção 8 foram alterados.
 - [ ] `pnpm lint; pnpm typecheck; pnpm test` e o build passam.
 
 ## Testes obrigatórios

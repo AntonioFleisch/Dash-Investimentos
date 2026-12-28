@@ -68,7 +68,7 @@ Use as versões estáveis mais recentes no momento da implementação e registre
     - `UnaryExpression[operator='+']` — proíbe `+x`.
   - Cada entrada com mensagem em pt-BR apontando para docs/agents/dominio.md.
   - `Number.isInteger`, `Number.MAX_SAFE_INTEGER` e similares continuam permitidos (não converter valores).
-- src/components/** e src/app/** ficam fora da regra.
+- `src/components/**` e `src/app/**` ficam fora da regra.
 - Isolamento de código de cliente (docs/decisions.md: create.ts nunca importado por código de cliente):
   - `no-restricted-imports` em `src/components/**` proibindo `@/lib/db/*`, `@/lib/connectors/*` (exceto `@/lib/connectors/limits`), `@/lib/auth/session`, `@/lib/auth/env`, `@/lib/market/*` e `node:*`.
   - Teste `tests/lint/client-imports.test.ts` (abaixo) cobre os arquivos `'use client'` fora de src/components.
@@ -82,7 +82,7 @@ Use as versões estáveis mais recentes no momento da implementação e registre
 - Carregar `.env.local` sem dependência nova (ex.: `process.loadEnvFile` do Node 22, apenas se o arquivo existir).
 
 ### .env.example (só nomes, valores vazios, cada um com comentário de uma linha)
-```
+```text
 DATABASE_URL=
 APP_PASSWORD=
 SESSION_SECRET=

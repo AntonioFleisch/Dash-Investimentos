@@ -31,7 +31,7 @@ Cabeçalho sempre na linha 1. Textos em `sharedStrings`; números como número, 
 
 **Movimentação**: uma planilha, "Movimentação", com `Entrada/Saída` (Credito ou Debito), `Data`, `Movimentação`, `Produto`, `Instituição`, `Quantidade`, `Preço unitário` e `Valor da Operação`. Da mais recente para a mais antiga.
 
-**Posição**: uma planilha por tipo. **Nenhuma parte do arquivo diz a data da posição.** Cada planilha termina com uma linha vazia, uma com "Total" e outra vazia, todas sem `Produto`.
+**Posição**: uma planilha por tipo. **Nenhuma parte do arquivo diz a data da posição.** Cada planilha termina com três linhas sem `Produto`: uma vazia, uma com "Total" e uma com a soma em número, as duas últimas na coluna `Valor Atualizado`.
 
 | Planilha | Colunas usadas |
 | --- | --- |
@@ -50,7 +50,7 @@ export type SheetRow = { linha: string; celulas: Record<string, string> }; // li
 export type Sheet = { nome: string; colunas: string[]; linhas: SheetRow[] };
 export function readWorkbook(bytes: Uint8Array): Sheet[]
 ```
-- `unzipSync` da fflate, com `filter`: abrir só `xl/workbook.xml`, `xl/_rels/workbook.xml.rels`, `xl/sharedStrings.xml` e `xl/worksheets/*.xml`, e lançar erro se a soma de `originalSize` deles passar de 32 MB.
+- `unzipSync` da fflate, com `filter`: abrir só `xl/workbook.xml`, `xl/_rels/workbook.xml.rels`, `xl/sharedStrings.xml` e `xl/worksheets/*.xml`, e lançar erro se a soma de `originalSize` deles passar de 4 MB. Planilha com mais de 100 colunas também lança erro.
 - XML lido com `SaxesParser`. DTD e XML malformado lançam erro. Ignorar os trechos `rPh`.
 - Os valores saem como o texto original da célula, sem espaços nas pontas e **sem passar por number**. Célula ausente é `""`. Aceitar texto em `sharedStrings` e em `inlineStr`.
 - Achar as planilhas pelo vínculo do workbook, não pelo nome do arquivo interno.
@@ -88,9 +88,10 @@ export function readWorkbook(bytes: Uint8Array): Sheet[]
 
 ### 4. Posição
 - Tratar como Posição o arquivo que tem ao menos uma planilha com as colunas de bolsa ou de Tesouro. Planilha de nome desconhecido com as colunas de bolsa é lida, com a classe pelo código. Planilha com outras colunas vira aviso com o nome e o número de linhas.
+- As três linhas do fim não entram em aviso nem em contagem. Ignorar a linha com "Total" e a que tem vazios o produto, a instituição, os códigos e a quantidade, entre as colunas que a planilha tem.
 - Uma posição por conta e ativo, somando linhas repetidas (o mesmo papel em duas contas da corretora). Bolsa: `quantidade`, com `saldoInformado` nulo. Tesouro: `quantidade` e `saldoInformado` igual ao `Valor Atualizado`.
 - Um preço por papel de bolsa, com `fonte: "b3"` e a data da posição. Tesouro não gera preço.
-- Nunca ler nem guardar as colunas Conta, CNPJ e Escriturador.
+- Nunca ler nem guardar as colunas cujo nome começa com Conta, CNPJ ou Escriturador, como `CNPJ da Empresa` e `CNPJ do Fundo`.
 
 ### 5. importFile, rota e formulário
 - `UploadedFile` ganha `dataPosicao?: IsoDate`.
@@ -113,14 +114,14 @@ export function readWorkbook(bytes: Uint8Array): Sheet[]
 - `"Desdobro" (credito): 1 linha fora da importação, em 11/12/2026. Produtos: TEST3.`
 - `"RESGATE ANTECIPADO" (debito) em BANCO TESTE S.A.: 3 linhas fora da importação, de 05/01/2026 a 09/02/2026. Produtos: CDB.` A instituição só aparece quando não é uma das importadas.
 - `"Atualização": 8 linhas fora da importação, porque repete a quantidade que você já tinha.`
-- `Classe não identificada: TEST11. Importe uma Posição em que o papel apareça.`
+- `Classe não identificada: TEST11. Importe uma Posição em que o papel apareça.` Quando o arquivo já é a Posição, só a primeira frase.
 - `Planilha "Renda Fixa": 2 linhas fora da importação.`
 - `Planilha "Acoes": 1 linha fora da importação, sem instituição, código ou quantidade reconhecida.`
 
-Avisos nunca citam valor, quantidade, número de conta, nome ou CPF.
+Avisos nunca citam valor, quantidade, número de conta, nome ou CPF. Nome de instituição, planilha ou movimentação com mais de 3 dígitos dá lugar a um texto genérico.
 
 ### 6. persist-batch.ts
-- **Classe que a Movimentação não identificou.** Ativo existente com classe `outros` e natureza `nao_classificado` recebe a classe, a natureza e a exposição do lote. Exposição `desconhecida` também é completada. Com outra classe diferente, continua sem mexer.
+- **Classe que a Movimentação não identificou.** Ativo existente com classe `outros` e natureza `nao_classificado` recebe a classe, a natureza e a exposição do lote. Exposição `desconhecida` também é completada, e nunca substitui uma conhecida. Com outra classe diferente, continua sem mexer.
 - **Tesouro em duas fontes.** `repetidos` passa a incluir títulos do Tesouro: o nome igual, sem diferenciar acentos, maiúsculas nem espaços, ou a mesma `treasuryKey(nome, vencimento)`, de src/lib/market/tesouro.ts, quando os dois têm vencimento. A lista traz o nome do título. O texto do aviso não muda.
 
 ### 7. Testes existentes que mudam
@@ -138,7 +139,7 @@ Quatro testes descrevem o conector vazio. Só eles podem ser alterados:
 - [ ] Movimentação e Posição importadas em qualquer ordem dão a mesma carteira; repetir as duas não muda a contagem de contas, ativos, movimentações, posições e preços.
 - [ ] Dois arquivos com períodos que se cruzam não duplicam; duas compras idênticas no mesmo dia são preservadas.
 - [ ] As duas grafias da XP caem na mesma conta. Tesouro em outra instituição aparece em Tesouro Direto, com o custodiante original.
-- [ ] Atualização não muda a quantidade; toda linha fora da importação está em algum aviso.
+- [ ] Atualização não muda a quantidade; toda linha fora da importação está em algum aviso, e o rodapé das planilhas não gera nenhum.
 - [ ] Dado inválido, arquivo corrompido, compactado além do limite ou com DTD: recusa inteira, sem gravar nada e sem mostrar conteúdo.
 - [ ] Nenhum valor passa por number, e o texto original de até 10 casas chega igual ao banco.
 - [ ] O mesmo título do Tesouro lançado à mão e importado gera o aviso de duplicidade.
@@ -147,9 +148,9 @@ Quatro testes descrevem o conector vazio. Só eles podem ser alterados:
 
 ## Testes obrigatórios
 tests/helpers/b3-file.ts monta um .xlsx com `zipSync` a partir de planilhas e linhas, com `sharedStrings` e números sem aspas, como o original. Só dados fictícios (TEST3, "Banco Teste").
-- **b3-workbook**: textos, números com 8 casas, `inlineStr`, célula ausente, planilha fora da ordem; lixo, parte ausente, DTD, mais de 32 MB descompactados (o arquivo compactado fica pequeno) e tamanho declarado menor que o real.
-- **b3-statement**: cada linha da tabela da seção 3; cada regra de classe; cada aviso; crédito e débito trocados; número `1.234,56`, texto e negativo; 31/02; `sourceRef` igual em arquivos que se cruzam; linhas de Total; o mesmo papel em duas linhas da Posição.
-- **b3-upload**, com PGlite e a rota real: os critérios de ordem, repetição e duplicidade; papel sem classe que a Posição completa; todos os erros da seção 5; nenhum log com conteúdo do arquivo; sem sessão, nada é lido.
+- **b3-workbook**: textos, números com 8 casas, `inlineStr`, célula ausente, planilha fora da ordem; lixo, parte ausente, DTD, mais de 4 MB descompactados (o arquivo compactado fica pequeno), mais de 100 colunas e tamanho declarado menor que o real.
+- **b3-statement**: cada linha da tabela da seção 3; cada regra de classe; cada aviso; crédito e débito trocados; número `1.234,56`, texto e negativo; 31/02; `sourceRef` igual em arquivos que se cruzam; rodapé igual ao real; o mesmo papel em duas linhas da Posição.
+- **b3-upload**, com PGlite e a rota real: os critérios de ordem, repetição e duplicidade; papel sem classe que a Posição completa; exposição conhecida que a Movimentação não apaga; todos os erros da seção 5; nenhum log com conteúdo do arquivo; sem sessão, nada é lido.
 - No PR, descrever a conferência da tela em 375 px, nos temas claro e escuro.
 
 ## Paralelismo
