@@ -2,8 +2,11 @@ import { CalendarDays, CircleAlert, Wallet } from "lucide-react";
 import Link from "next/link";
 import { formatBRL, formatDate, formatPercent } from "@/lib/domain/format";
 import { portfolioShare } from "@/lib/domain/filters";
+import { PRICE_SOURCE_PRIORITY } from "@/lib/domain/prices";
 import type { PortfolioValuation, PositionValuation } from "@/lib/domain/valuation";
 import type { Account, PortfolioId } from "@/lib/domain/types";
+
+import { priceSourceLabel } from "./labels";
 
 export { label } from "./labels";
 
@@ -18,9 +21,11 @@ export function PageHeader({ title, date }: { title: string; date: string }) {
   );
 }
 
-export function Sources({ portfolio }: { portfolio: PortfolioId }) {
-  const prices = portfolio === "demo" ? "Preços: simulado" : "Preços de mercado: ainda sem fonte";
-  return <p className="text-xs leading-5 text-muted-foreground">{prices} · Renda fixa: saldos informados · Saldo em conta: calculado pelas movimentações</p>;
+export function Sources({ valuation }: { valuation: PortfolioValuation }) {
+  const used = new Set(valuation.posicoes.filter((p) => p.precoUnitario !== null).map((p) => p.fonte));
+  const sources = PRICE_SOURCE_PRIORITY.filter((source) => used.has(source)).map(priceSourceLabel);
+  const prices = sources.length ? "Preços: " + sources.join(", ") : "Preços de mercado: nenhum ainda";
+  return <p className="text-xs leading-5 text-muted-foreground">{prices} · Outras aplicações: saldos informados · Saldo em conta: calculado pelas movimentações</p>;
 }
 
 export function PartialNotice({ valuation }: { valuation: PortfolioValuation }) {

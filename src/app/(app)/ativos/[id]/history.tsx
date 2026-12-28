@@ -1,6 +1,7 @@
 import type { AssetRow } from "@/lib/db/schema";
 import { isFixedIncomeClass } from "@/lib/domain/classification";
 import { latestSnapshot } from "@/lib/domain/positions";
+import { pickPrice } from "@/lib/domain/prices";
 import type { PortfolioDataset, Snapshot } from "@/lib/domain/types";
 import { HistoryChart, type Series } from "./history-chart";
 
@@ -26,15 +27,31 @@ function balances(ds: PortfolioDataset, assetId: string): Series[] {
 
 export function History({ asset, ds }: { asset: AssetRow; ds: PortfolioDataset }) {
   const fixed = isFixedIncomeClass(asset.classe);
-  const prices = ds.prices.filter((price) => price.assetId === asset.id && price.fonte === "simulado" && price.moeda === asset.moeda);
-  const series = fixed ? balances(ds, asset.id) : prices.length ? [{
-    name: "Preço simulado", points: prices.map((p) => ({ date: p.data, amount: p.valor })),
-  }] : [];
+  const treasury = asset.classe === "tesouro";
+  const days = Map.groupBy(
+    ds.prices.filter((p) => p.assetId === asset.id && p.moeda === asset.moeda),
+    (p) => p.data,
+  );
+  const prices = [...days].flatMap(([date, quotes]) => pickPrice(quotes, asset.id, date) ?? []);
+  const name = prices.every((p) => p.fonte === "simulado") ? "Preço simulado" : "Preço unitário";
+  const points = prices.map((p) => ({ date: p.data, amount: p.valor }));
+  const series = fixed ? balances(ds, asset.id) : [];
   return (
-    <section className="panel space-y-3">
-      <h2>{fixed ? "Saldos informados" : "Histórico de preços"}</h2>
-      {series.length ? <HistoryChart series={series} currency={asset.moeda} />
-        : <p className="text-muted-foreground">{fixed ? "Nenhum saldo informado." : "Sem histórico de preços."}</p>}
-    </section>
+    <>
+      {(!fixed || (treasury && points.length > 0)) && (
+        <section className="panel space-y-3">
+          <h2>Histórico de preços</h2>
+          {points.length ? <HistoryChart series={[{ name, points }]} currency={asset.moeda} unit />
+            : <p className="text-muted-foreground">Sem histórico de preços.</p>}
+        </section>
+      )}
+      {fixed && (!treasury || !points.length || series.length > 0) && (
+        <section className="panel space-y-3">
+          <h2>Saldos informados</h2>
+          {series.length ? <HistoryChart series={series} currency={asset.moeda} />
+            : <p className="text-muted-foreground">Nenhum saldo informado.</p>}
+        </section>
+      )}
+    </>
   );
 }

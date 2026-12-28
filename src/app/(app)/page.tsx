@@ -89,7 +89,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <Clock3 size={16} aria-hidden />Rentabilidade — em breve
           </div>
         </div>
-        <div className="mt-4 border-t pt-3"><Sources portfolio={portfolio} /></div>
+        <div className="mt-4 border-t pt-3"><Sources valuation={valuation} /></div>
       </section>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(345px,1fr)]">
         <section className="panel">

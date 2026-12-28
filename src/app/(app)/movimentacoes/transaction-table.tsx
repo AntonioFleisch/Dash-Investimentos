@@ -3,14 +3,11 @@ import Link from "next/link";
 import { label } from "@/components/labels";
 import { tipoLabels } from "@/components/movement-labels";
 import type { TransactionListItem } from "@/lib/db/transaction-queries";
-import { formatBRL, formatDate, formatDecimal, formatQuantity } from "@/lib/domain/format";
+import { formatDate, formatMoney, formatPrice, formatQuantity } from "@/lib/domain/format";
 import { transactionQueryToSearchParams, type TransactionQuery } from "@/lib/domain/transaction-filters";
 
 function amount(value: string | null, currency: string) {
-  if (value === null) return "—";
-  if (currency === "BRL") return formatBRL(value);
-  const formatted = formatDecimal(value, 2);
-  return formatted.startsWith("-") ? "-" + currency + " " + formatted.slice(1) : currency + " " + formatted;
+  return value === null ? "—" : formatMoney(value, currency);
 }
 
 function SortHeader({ field, query }: { field: "data" | "valor"; query?: TransactionQuery }) {
@@ -63,7 +60,7 @@ export function TransactionTable({ rows, query }: { rows: TransactionListItem[];
               <td className="text-left">{label(row.agrupamento)}</td>
               <td>{row.tipo === "transferencia" && !row.assetId ? amount(row.quantidade, row.moeda)
                 : row.quantidade === null ? "—" : formatQuantity(row.quantidade)}</td>
-              <td>{amount(row.precoUnitario, row.moeda)}</td>
+              <td>{row.precoUnitario === null ? "—" : formatPrice(row.precoUnitario, row.moeda)}</td>
               <td className="font-semibold">{amount(row.valor, row.moeda)}</td>
               <td>{amount(row.taxas, row.moeda)}</td>
               <td className="min-w-32 text-left whitespace-normal text-muted-foreground">{row.origem}</td>

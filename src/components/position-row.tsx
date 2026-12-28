@@ -1,11 +1,13 @@
 import { CircleAlert, Clock3 } from "lucide-react";
 import { isFixedIncomeClass, isMarketClass } from "@/lib/domain/classification";
-import { formatBRL, formatDate, formatQuantity } from "@/lib/domain/format";
+import { formatDate, formatPrice, formatQuantity } from "@/lib/domain/format";
 import type { Alert, PositionValuation } from "@/lib/domain/valuation";
 import { label, PositionName, positionValue, shareLabel } from "./portfolio";
 
 export function alertMessage(alert: Alert) {
   switch (alert.tipo) {
+    case "movimentacao_invalida": return "Movimentação inválida nesta conta";
+    case "movimentacao_apos_saldo": return "Movimentação depois do último saldo · " + formatDate(alert.data);
     case "caixa_negativo": return "Saldo calculado negativo — faltam movimentações de depósito";
     case "quantidade_negativa": return "Quantidade negativa";
     case "divergencia_snapshot": return "Quantidade divergente em " + formatDate(alert.data);
@@ -27,7 +29,6 @@ export function PositionRow({ p, custodian, total, account }: {
 }) {
   const cash = p.tipo === "caixa";
   const fixed = isFixedIncomeClass(p.classificacao.classe);
-  const reference = fixed ? p.valor : p.precoUnitario;
   const group = label(p.agrupamento);
   const stale = p.alertas.find((a) => a.tipo === "desatualizado");
   return (
@@ -44,11 +45,12 @@ export function PositionRow({ p, custodian, total, account }: {
       </td>
       <td>{p.quantidade !== null ? formatQuantity(p.quantidade) : cash || fixed ? notApplicable : "Indisponível"}</td>
       <td title="Não é custo fiscal">
-        {p.precoMedio !== null && p.moeda === "BRL" ? formatBRL(p.precoMedio)
+        {p.precoMedio !== null ? formatPrice(p.precoMedio, p.moeda)
           : isMarketClass(p.classificacao.classe) ? notCalculable : notApplicable}
       </td>
       <td>
-        {cash ? notApplicable : positionValue(p.status === "nao_avaliada_brl" ? null : reference)}
+        {cash ? notApplicable : p.precoUnitario !== null && p.status !== "nao_avaliada_brl"
+          ? formatPrice(p.precoUnitario, p.moeda) : positionValue(p.valor)}
         {!cash && p.dataValor && !stale && <span className="block text-xs text-muted-foreground">{formatDate(p.dataValor)}</span>}
         {stale && <span className="warning mt-1 justify-end"><Clock3 size={13} />{alertMessage(stale)}</span>}
       </td>

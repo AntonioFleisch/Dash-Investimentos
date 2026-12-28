@@ -1,15 +1,15 @@
 "use client";
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatBRL, formatDate, formatDecimal } from "@/lib/domain/format";
+import { formatDate, formatMoney, formatPrice } from "@/lib/domain/format";
 import { axisTicks } from "@/lib/domain/series";
 
 export type Series = { name: string; points: { date: string; amount: string }[] };
 const colors = ["#27a095", "#b35345", "#1a74b4", "#a38b10", "#9781d8"];
 
-export function HistoryChart({ series, currency }: { series: Series[]; currency: string }) {
+export function HistoryChart({ series, currency, unit }: { series: Series[]; currency: string; unit?: boolean }) {
   function money(amount: string) {
-    return currency === "BRL" ? formatBRL(amount) : currency + " " + formatDecimal(amount, 2);
+    return unit ? formatPrice(amount, currency) : formatMoney(amount, currency);
   }
   const dates = new Map<string, (string | null)[]>();
   series.forEach(({ points }, i) => {
