@@ -263,3 +263,31 @@ it("desfaz a saída se a segunda perna falhar ao editar a transferência", async
     await db.execute("DROP FUNCTION fail_incoming()");
   }
 });
+
+it("recusa caixa da B3 ao criar e editar movimentação e em ambas as pontas de transferências", async () => {
+  const message = "As contas importadas da B3 não acompanham saldo em conta.";
+  const b3 = randomUUID();
+  await db.insert(accounts).values({ ...account, id: b3, portfolioId: "pessoal", connectorId: "b3_import" });
+  const fromAccountId = (await manual.createAccount(db, account)).id;
+  const toAccountId = (await manual.createAccount(db, account)).id;
+  const input = transactionInput.parse({ accountId: fromAccountId, data, tipo: "aporte", valor: "25" });
+  const t = await manual.createTransaction(db, input);
+  const transfer = transferInput.parse({ data, fromAccountId, toAccountId, valor: "12" });
+  const [out] = await manual.createTransfer(db, transfer);
+  const read = () => db.select().from(transactions).orderBy(transactions.id);
+  const before = await read();
+
+  const invalid = { ...input, accountId: b3 };
+  await expect(manual.createTransaction(db, invalid)).rejects.toThrow(message);
+  await expect(manual.updateTransaction(db, t.id, invalid)).rejects.toThrow(message);
+  expect(await read()).toEqual(before);
+  for (const pair of [{ ...transfer, fromAccountId: b3 }, { ...transfer, toAccountId: b3 }]) {
+    await expect(manual.createTransfer(db, pair)).rejects.toThrow(message);
+    await expect(manual.updateTransfer(db, out.id, pair)).rejects.toThrow(message);
+    expect(await read()).toEqual(before);
+  }
+
+  const assetId = (await manual.createAsset(db, stock)).id;
+  const withAsset = transferInput.parse({ data, fromAccountId: b3, toAccountId, assetId, quantidade: "1" });
+  expect(validateTransferPair(...await manual.createTransfer(db, withAsset))).toEqual([]);
+});

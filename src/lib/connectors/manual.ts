@@ -9,7 +9,7 @@ import {
 import { isFixedIncomeClass } from "@/lib/domain/classification";
 import { dec } from "@/lib/domain/decimal";
 import { transactionHash } from "@/lib/domain/identity";
-import { MOVEMENT_RULES, validateTransaction, validateTransferPair } from "@/lib/domain/movements";
+import { MOVEMENT_RULES, tracksCash, validateTransaction, validateTransferPair } from "@/lib/domain/movements";
 import type { Transaction } from "@/lib/domain/types";
 import type { accountInput, assetInput, balanceInput, transactionInput, transferInput } from "./manual-schemas";
 
@@ -130,10 +130,17 @@ async function loadMovement(db: Db, id: string) {
   return requireRow(row, true);
 }
 
+function requireCash(account: { connectorId: string }) {
+  if (!tracksCash(account)) {
+    throw new ManualError("As contas importadas da B3 não acompanham saldo em conta.");
+  }
+}
+
 async function saveMovement(db: Db, input: TransactionInput, previous?: TransactionRow) {
   if (previous?.transferRef) throw new ManualError("Edite a transferência pelo par.");
   const { direcao, quantidade, ...fields } = input;
-  await loadAccount(db, input.accountId);
+  const account = await loadAccount(db, input.accountId);
+  if (!input.assetId) requireCash(account);
   const asset = input.assetId ? await loadAsset(db, input.assetId) : null;
   const sign = MOVEMENT_RULES[input.tipo].sinalQuantidade;
   const negative = sign === "negativo" || (sign === "diferente_de_zero" && direcao === "saida");
@@ -166,8 +173,12 @@ async function loadPair(db: Db, leg: TransactionRow) {
 }
 
 async function savePair(db: Db, input: TransferInput, previous?: readonly [TransactionRow, TransactionRow]) {
-  await loadAccount(db, input.fromAccountId);
-  await loadAccount(db, input.toAccountId);
+  const from = await loadAccount(db, input.fromAccountId);
+  const to = await loadAccount(db, input.toAccountId);
+  if (!input.assetId) {
+    requireCash(from);
+    requireCash(to);
+  }
   const asset = input.assetId ? await loadAsset(db, input.assetId) : null;
   const amount = asset ? input.quantidade! : input.valor!;
   const fields = {

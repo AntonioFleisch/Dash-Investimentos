@@ -4,7 +4,6 @@
  * Proventos e taxas afetam só o caixa. Apenas aportes e resgates são fluxos
  * externos e, quando ligados à renda fixa, passam direto pela aplicação.
  * Transferências movem caixa ou ativos entre contas, em duas pernas internas.
- * O saldo de renda fixa vem sempre do snapshot, independentemente dos fluxos.
  */
 import { isFixedIncomeClass } from "./classification";
 import { dec, toDecimalString } from "./decimal";
@@ -111,20 +110,21 @@ export function validateTransferPair(a: Transaction, b: Transaction): string[] {
   return errors;
 }
 
-export function cashEffect(t: Transaction, assetClasse: AssetClasse | null): DecimalString {
+/** Falso para contas importadas da B3, cujos extratos não trazem depósitos nem saques. */
+export function tracksCash(account: { connectorId: string }): boolean {
+  return account.connectorId !== "b3_import";
+}
+
+export function cashEffect(t: Transaction, assetClasse: AssetClasse | null): DecimalString | null {
   if (t.tipo === "evento_corporativo" || t.tipo === "ajuste_manual") return "0";
   if (t.tipo === "transferencia") {
     if (t.assetId !== null) return "0";
-    if (t.quantidade === null) throw new Error("Transferência de caixa sem quantidade.");
-    return toDecimalString(dec(t.quantidade));
+    return t.quantidade === null ? null : toDecimalString(dec(t.quantidade));
   }
+  if (t.valor === null) return null;
   if ((t.tipo === "aporte" || t.tipo === "resgate") && t.assetId !== null) {
-    if (assetClasse === null || !isFixedIncomeClass(assetClasse)) {
-      throw new Error("Aporte e resgate com ativo exigem renda fixa.");
-    }
-    return "0";
+    return assetClasse !== null && isFixedIncomeClass(assetClasse) ? "0" : null;
   }
-  if (t.valor === null) throw new Error("Movimentação sem valor obrigatório.");
   const value = dec(t.valor);
   switch (t.tipo) {
     case "compra": return toDecimalString(value.plus(t.taxas ?? "0").negated());
