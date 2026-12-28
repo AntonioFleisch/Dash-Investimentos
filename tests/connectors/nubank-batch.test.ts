@@ -5,7 +5,7 @@ import type { PluggyInvestment } from "@/lib/connectors/pluggy-client";
 const today = "2026-03-09";
 const base: PluggyInvestment = {
   id: "11111111-1111-4111-8111-111111111111", type: "FIXED_INCOME", subtype: "CDB", currencyCode: "BRL",
-  amount: "10", date: "2026-03-03T12:00:00Z", issuerCNPJ: "30.680.829/0001-43", movements: [],
+  balance: "10", date: "2026-03-03T12:00:00Z", issuerCNPJ: "30.680.829/0001-43", movements: [],
 };
 
 it.each([
@@ -43,7 +43,7 @@ it("separa CDB por emissor e vencimento em São Paulo e agrupa resgate diário",
 
 it("zera o grupo ausente e aceita resgatado sem subtipo e emissor", () => {
   const known = nubankBatch([{ ...base, rateType: "CDI", rate: "100" }], [], today).lote.ativos;
-  const { lote } = nubankBatch([{ ...base, amount: "0", issuerCNPJ: null, subtype: null }], known, today);
+  const { lote } = nubankBatch([{ ...base, balance: "0", issuerCNPJ: null, subtype: null }], known, today);
   expect(lote.ativos).toMatchObject([{ chave: "rdb||||", classe: "rdb" }, ...known]);
   expect(lote.posicoes).toEqual(["rdb||||", "rdb|CDI|100||"].map((ativo) => ({
     conta: "nubank", ativo, data: "2026-03-03", saldoInformado: "0", quantidade: null,

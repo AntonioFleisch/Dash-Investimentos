@@ -5,6 +5,7 @@ import { getConnector } from "@/lib/connectors/registry";
 import { runConnector } from "@/lib/connectors/sync-runs";
 import { getPortfolioDataset } from "@/lib/db/queries";
 import { accounts, assets, positionSnapshots, syncRuns, transactions } from "@/lib/db/schema";
+import { dec } from "@/lib/domain/decimal";
 import { valuePortfolio } from "@/lib/domain/valuation";
 import { createTestDb } from "../helpers/db";
 
@@ -28,8 +29,9 @@ function page(results: string[], next: string | null = null) {
   return `{"results":[${results.join(",")}],"next":${JSON.stringify(next)}}`;
 }
 
-function investment(id: string, amount: string, rate = "100", date = "2026-03-10T01:30:00.000Z") {
-  return `{"id":"${id}","type":"FIXED_INCOME","amount":${amount},"currencyCode":"BRL","date":"${date}",` +
+function investment(id: string, balance: string, rate = "100", date = "2026-03-10T01:30:00.000Z") {
+  const amount = balance === "null" ? "1" : dec(balance).plus("0.01").toFixed();
+  return `{"id":"${id}","type":"FIXED_INCOME","amount":${amount},"balance":${balance},"currencyCode":"BRL","date":"${date}",` +
     `"subtype":"CDB","rateType":"CDI","rate":${rate},"issuerCNPJ":"30680829000143","private":"corpo-privado"}`;
 }
 
@@ -100,6 +102,7 @@ it("lê páginas nas duas listas e mantém as operações iguais mesmo trocando 
   });
   expect(movements.filter((row) => row.tipo === "resgate").map((row) => row.taxas)).toEqual(["0.1300000000", "0.1300000000"]);
   expect(snapshots.every((row) => row.data === day && row.quantidade === null)).toBe(true);
+  expect(snapshots.map((row) => row.saldoInformado).sort()).toEqual(["0.0000000001", "123456789.1234567891"]);
   const data = await getPortfolioDataset(ctx.db, "pessoal", day);
   expect(valuePortfolio(data, day).patrimonio).toBe("123456789.1234567892");
 
@@ -121,7 +124,7 @@ it("lê páginas nas duas listas e mantém as operações iguais mesmo trocando 
 
 it("o patrimônio acompanha a soma quando a taxa muda, o resgatado perde os dados e o grupo some", async () => {
   const a = randomUUID(), b = randomUUID();
-  const redeemed = `{"id":"${b}","type":"FIXED_INCOME","amount":0,"currencyCode":"BRL","date":"2026-03-09T18:00:00Z"}`;
+  const redeemed = `{"id":"${b}","type":"FIXED_INCOME","amount":0,"balance":0,"currencyCode":"BRL","date":"2026-03-09T18:00:00Z"}`;
   for (const [rows, total, active] of [
     [[investment(a, "0.1"), investment(b, "0.2")], "0.3", 1],
     [[investment(a, "10", "105"), investment(b, "0.2")], "10.2", 2],

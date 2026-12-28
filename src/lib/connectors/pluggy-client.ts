@@ -19,7 +19,7 @@ const rate = z.string().refine((s) => dec(s).abs().lt("1e6") && dec(s).decimalPl
 const timestamp = z.iso.datetime({ offset: true });
 const investment = z.object({
   id: z.uuid(), type: z.string().min(1), subtype: z.string().nullish(),
-  amount, currencyCode: z.string().min(1), date: timestamp,
+  balance: amount, currencyCode: z.string().min(1), date: timestamp,
   issuer: z.string().nullish(), issuerCNPJ: z.string().nullish(),
   rateType: z.string().regex(/^[^|]+$/).nullish(), rate: rate.nullish(), fixedAnnualRate: rate.nullish(),
   issueDate: timestamp.nullish(), gracePeriodDate: timestamp.nullish(), dueDate: timestamp.nullish(),
@@ -30,7 +30,7 @@ const movement = z.object({
 });
 export type PluggyInvestment = z.infer<typeof investment> & { movements: z.infer<typeof movement>[] };
 
-const numericFields = new Set(["amount", "rate", "fixedAnnualRate", "incomeTax", "iof"]);
+const numericFields = new Set(["amount", "balance", "rate", "fixedAnnualRate", "incomeTax", "iof"]);
 
 // O reviver do Node 22 fornece o texto original, mesmo para números com mais de 15 dígitos.
 function revive(key: string, value: unknown, context: { source?: string }) {

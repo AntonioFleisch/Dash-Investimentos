@@ -72,7 +72,7 @@ export function nubankBatch(
     const asset = assetFor(row);
     const key = asset.chave;
     groups.set(key, asset);
-    balances.set(key, toDecimalString(dec(balances.get(key) ?? "0").plus(row.amount)));
+    balances.set(key, toDecimalString(dec(balances.get(key) ?? "0").plus(row.balance)));
 
     for (const movement of row.movements) {
       const { type, amount, expenses } = movement;
