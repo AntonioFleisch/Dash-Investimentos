@@ -3,11 +3,12 @@ import Link from "next/link";
 import { AllocationChart, HistoryChart } from "@/components/charts";
 import { DimensionSelect } from "@/components/dimension-select";
 import { accountDescriptions, EmptyPortfolio, label, PageHeader, PartialNotice, PositionName, rowId, shareLabel, Sources } from "@/components/portfolio";
+import { alertMessage } from "@/components/position-row";
 import { getDb } from "@/lib/db/client";
 import { getPortfolioDataset } from "@/lib/db/queries";
 import { addMonths, endOfMonth } from "@/lib/domain/dates";
 import { dimensions, filterValues, largestPositions, sortedAllocation, type SearchParams } from "@/lib/domain/filters";
-import { formatBRL, formatPercent } from "@/lib/domain/format";
+import { formatBRL, formatDate, formatPercent } from "@/lib/domain/format";
 import { assessedPatrimony, axisTicks, firstDataDate, patrimonyPoint, seriesDates, variationBetween, type SeriesRange } from "@/lib/domain/series";
 import { valuePortfolio } from "@/lib/domain/valuation";
 import { defaultReferenceDate } from "@/lib/portfolio";
@@ -60,6 +61,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const allocation = sortedAllocation(valuation, dimension);
   const categories: string[] = filterValues[dimension];
   const largest = largestPositions(valuation);
+  const staleDates = valuation.posicoes.flatMap((p) => p.desatualizada && p.dataValor ? [p.dataValor] : []).sort();
   const description = accountDescriptions(valuation, ds.accounts);
 
   return (
@@ -71,6 +73,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <h2 className="text-sm font-medium tracking-normal text-muted-foreground">Patrimônio total</h2>
             <p className="text-3xl font-bold tracking-tight sm:text-4xl">{total === null ? "Sem avaliação" : formatBRL(total)}</p>
             <PartialNotice valuation={valuation} />
+            {staleDates[0] && (
+              <p className="warning">
+                <Clock3 size={14} aria-hidden />
+                {staleDates.length} {staleDates.length === 1 ? "posição desatualizada" : "posições desatualizadas"} · desde {formatDate(staleDates[0])}
+              </p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3 md:border-l md:pl-6">
             <Variation title="Variação no mês" {...variation(endOfMonth(addMonths(date, -1)))} />
@@ -137,6 +145,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 <td className="hidden text-left text-muted-foreground sm:table-cell">{label(p.agrupamento)}</td>
                 <td className="font-semibold whitespace-nowrap">
                   {formatBRL(p.valor)}
+                  {p.alertas.filter((alert) => alert.tipo === "desatualizado").map((alert) => (
+                    <span key={alert.tipo} className="warning mt-1 justify-end whitespace-normal sm:whitespace-nowrap">
+                      <Clock3 size={13} aria-hidden />{alertMessage(alert)}
+                    </span>
+                  ))}
                   <span className="block text-xs font-normal text-muted-foreground sm:hidden">{shareLabel(p.valor, valuation.patrimonio)}</span>
                 </td>
                 <td className="hidden sm:table-cell">{shareLabel(p.valor, valuation.patrimonio)}</td>
