@@ -85,3 +85,11 @@ Formato: data — decisão — motivo.
 - 2026-12-25 — Preço unitário abaixo de 1 aparece com quatro algarismos significativos, e nunca com menos de duas casas — moeda de fração de centavo aparecia como "R$ 0,00".
 - 2026-12-25 — Divisão da 002: a 002a (banco e tipos) roda com a 001k, a 001l e a 001m; depois, 002b a 002f em paralelo, sem arquivo em comum — cada conector declara a própria capacidade e tem o próprio arquivo de testes, e o leitor de .xlsx entra na 002d, a única que muda package.json.
 - 2026-12-25 — A migration da 002a é aplicada na dev e na produção antes do merge — a Vercel publica a main na hora, e o Drizzle lê todas as colunas do schema.
+- 2026-12-28 — No extrato da B3, a XP é a conta da Rico (confirmado pelo usuário) — a Rico é do grupo XP e o arquivo não a cita. O custodiante guardado é a XP Investimentos.
+- 2026-12-28 — CDB de banco que o app não acompanha fica fora da importação, com aviso (escolha do usuário) — o arquivo traz os resgates sem as aplicações, e não resta saldo.
+- 2026-12-28 — Tesouro em instituição que o app não tem entra em Tesouro Direto, com o custodiante original — é o agrupamento que a classe já usa, e não pede instituição nova.
+- 2026-12-28 — A pessoa informa a data da Posição ao enviar o arquivo — ele não traz a data, e o nome só tem o momento do download.
+- 2026-12-28 — "Atualização" da Movimentação não é importada — a linha repete a quantidade já existente, e somá-la dobraria a posição.
+- 2026-12-28 — Juros sobre capital próprio entram pelo Valor da Operação, sem preço unitário — o valor já vem sem o imposto, e o preço é bruto. O dinheiro do leilão de frações entra como provento, porque a fração já saiu da posição em outra linha.
+- 2026-12-28 — Papel de final 11 que o nome não identifica entra como "outros, não classificado", e a Posição completa a classe — o final 11 serve para FII, ETF e unit.
+- 2026-12-28 — Planilhas lidas com fflate e saxes, sem biblioteca de Excel — são pequenas e deixam ler o texto original dos números, sem passar por number.
