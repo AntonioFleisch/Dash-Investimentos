@@ -241,3 +241,18 @@ it.each([rdb, bond])("encerra $classe com saldo zero, salvo quantidade positiva 
     assetId: asset.id, valor: "0", alertas: [{ tipo: "movimentacao_apos_saldo", data: tomorrow }],
   }]);
 });
+
+const zeroTreasuryBalance = { ...snapshot, assetId: bond.id, data: "2026-01-05", saldoInformado: "0" };
+const treasuryBuy = { ...buy, assetId: bond.id, data: "2026-01-10", quantidade: "1", valor: "10" };
+
+it.each([null, "0"])("retira o Tesouro após venda total com quantidade inicial %s", (quantidade) => {
+  const treasurySale = { ...sale, assetId: bond.id, data: "2026-01-20", quantidade: "-1", valor: "10" };
+  const ds = dataset([treasuryBuy, treasurySale], [{ ...zeroTreasuryBalance, quantidade }]);
+  expect(valuePortfolio(ds, "2026-01-31").posicoes.some((p) => p.assetId === bond.id)).toBe(false);
+});
+
+it.each([null, "0"])("mantém o Tesouro comprado após saldo zero com quantidade inicial %s", (quantidade) => {
+  const ds = dataset([treasuryBuy], [{ ...zeroTreasuryBalance, quantidade }]);
+  expect(valuePortfolio(ds, "2026-01-31").posicoes.find((p) => p.assetId === bond.id))
+    .toMatchObject({ quantidade: "1" });
+});

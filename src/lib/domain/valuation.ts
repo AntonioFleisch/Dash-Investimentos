@@ -118,7 +118,7 @@ function valueFixedIncome(
   }
   if (treasury && p.quantidade !== null) {
     const quantity = dec(p.quantidade);
-    if (!zeroBalance && quantity.isZero() && (!snapshot || !lastMovement || snapshot.data <= lastMovement)) {
+    if (quantity.isZero() && (!snapshot || !lastMovement || snapshot.data <= lastMovement)) {
       p.status = "zerada";
       return;
     }
