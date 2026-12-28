@@ -30,9 +30,7 @@ Pode editar livremente: `docs/tasks/*`, docs/decisions.md, docs/backlog.md, `doc
 | ------------------------------------------------- | ----------------------------------------------------- |
 | Revisar PR                                        | `/code-review` (`--comment` posta no PR)              |
 | PR que toca auth, segredos, upload ou API externa | `/security-review`                                    |
-| Spec ou revisão de telas e layout                 | `frontend-design`, `ui-ux-pro-max`                    |
-| Componentes shadcn/ui + Tailwind                  | `ckm-ui-styling`                                      |
+| Spec ou revisão de telas e layout                 | `frontend-design`                                     |
 | Gráficos, cards de KPI, layout do dashboard       | `dataviz`                                             |
 | Estrutura de extrato B3 (.xlsx)                   | `xlsx` — só leitura local; nunca copiar valores reais |
-| Navegar no código grande                          | `symdex-code-search`                                  |
 | Ver a mudança rodando                             | `run`                                                 |

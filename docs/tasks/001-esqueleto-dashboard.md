@@ -221,21 +221,21 @@ Onde fica o quê (contrato entre subtarefas):
 - Route Handlers: upload B3 em src/app/(app)/conexoes/b3/upload/route.ts (001h); exportação CSV em src/app/(app)/movimentacoes/exportar/route.ts (001g).
 
 ## 13. Critérios de aceite
-Revisão final em 2026-12-23, no commit cae8d2b da main. Marcado = conferido.
+Revisão final em 2026-12-23, no commit cae8d2b da main. Marcado = conferido. Os quatro itens que ficaram pendentes foram resolvidos na 001k (#22) e na 001l (#23).
 
 ### Funcionais
 - [x] Deploy na Vercel; sem login, qualquer rota, action ou route handler é bloqueado.
 - [x] Seis telas navegáveis; Demo cobre as quatro instituições; Pessoal começa vazia e aceita lançamentos manuais (criar/editar/excluir), incluindo atualização de saldo de RDB.
 - [x] Filtros, agrupamentos, tema claro/escuro e exportação CSV funcionando; CSV abre corretamente no Excel pt-BR.
 - [x] Estados de conectores corretos; stubs registram nao_implementado e nunca aparecem como sucesso.
-- [ ] Navegação Instituições → Carteira preserva os filtros; seletor de carteira respeitado em consultas, ações e exportações. _(Pendente: duas abas abertas: 001l.)_
+- [x] Navegação Instituições → Carteira preserva os filtros; seletor de carteira respeitado em consultas, ações e exportações.
 - [x] Logout retorna à tela de login.
 ### Financeiros (testes de domínio)
 - [x] Soma dos agrupamentos = patrimônio consolidado.
 - [x] Alocação soma 100% (tolerância 0,0001 p.p.) quando o universo avaliado é completo e > 0; carteira vazia sem divisão por zero; posições sem avaliação fora do denominador.
 - [x] Tesouro em "Tesouro Direto", contado uma única vez, custodiante original preservado.
 - [x] Transferência (par com transfer_ref) não altera patrimônio nem fluxos externos.
-- [ ] Ausência de dado não vira zero; renda fixa antes do primeiro snapshot = sem avaliação; preço desatualizado sinalizado; patrimônio parcial indicado. _(Pendente: saldo desatualizado na Visão geral: 001l.)_
+- [x] Ausência de dado não vira zero; renda fixa antes do primeiro snapshot = sem avaliação; preço desatualizado sinalizado; patrimônio parcial indicado.
 - [x] Avaliação histórica nunca usa dados posteriores à data de referência.
 - [x] Variação percentual indisponível quando o patrimônio inicial é desconhecido ou zero.
 - [x] Compras, vendas e transferências produzem quantidades coerentes.
@@ -246,13 +246,13 @@ Revisão final em 2026-12-23, no commit cae8d2b da main. Marcado = conferido.
 - [x] Preços e ativos do demo nunca afetam a carteira pessoal.
 - [x] Duas movimentações legítimas idênticas (mesmo dia, ativo e valor) não são descartadas.
 - [x] Impossível criar movimentação ou snapshot com conta/ativo de outra carteira.
-- [ ] Edição e exclusão manuais não deixam dados inconsistentes. _(Pendente: troca de moeda da aplicação: 001k.)_
+- [x] Edição e exclusão manuais não deixam dados inconsistentes.
 - [x] Upload B3 não grava o arquivo nem cria posições/movimentações.
 - [x] db:seed recusa rodar em produção sem --allow-production.
 ### Segurança
 - [x] Sessões ausentes, expiradas ou adulteradas são rejeitadas, inclusive em Server Actions, upload e exportação (teste chamando sem sessão).
 - [x] App não inicia com APP_PASSWORD < 20 ou SESSION_SECRET < 32 caracteres.
-- [ ] Nenhum segredo enviado ao cliente; páginas privadas sem cache público; erros sem dados sensíveis. _(Pendente: URL do banco malformada no log: 001k.)_
+- [x] Nenhum segredo enviado ao cliente; páginas privadas sem cache público; erros sem dados sensíveis.
 - [x] Exclusão do demo exige confirmação e validação no servidor.
 ### Engenharia
 - [x] CI verde (lint, typecheck, test) sem banco externo: testes de domínio puros + integração em PGlite.
