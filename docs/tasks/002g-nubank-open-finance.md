@@ -48,13 +48,13 @@ Base: `https://api.pluggy.ai`. Documentação: [autenticação](https://docs.plu
 | --- | --- |
 | `id` | UUID. Muda se a conexão for refeita |
 | `type`, `subtype` | `FIXED_INCOME` e `CDB`. Não existe subtipo RDB |
-| `amount`, `currencyCode` | saldo bruto (0 se resgatada) e `BRL` |
+| `balance`, `currencyCode` | saldo líquido, já sem imposto de renda e IOF (0 se resgatada), e `BRL` |
 | `date` | dia e hora do saldo, em UTC |
 | `issuer`, `issuerCNPJ` | emissor. O CNPJ da Nu Financeira é 30.680.829/0001-43 |
 | `rateType`, `rate`, `fixedAnnualRate` | índice (`CDI`), percentual do índice (`100`) e taxa fixa ao ano |
 | `issueDate`, `gracePeriodDate`, `dueDate` | emissão, fim da carência e vencimento |
 
-Uma aplicação resgatada pode vir sem `subtype`, emissor, taxa e datas.
+O `amount` da aplicação é o saldo bruto e não é usado: o app do Nubank mostra o líquido. Uma aplicação resgatada pode vir sem `subtype`, emissor, taxa e datas.
 
 **Lançamento.**
 
@@ -86,7 +86,7 @@ export interface PluggyConfig { clientId: string; clientSecret: string; itemId: 
 export type PluggyReading = { ok: true; investments: PluggyInvestment[] } | { ok: false; erro: string };
 export function readPluggy(config: PluggyConfig): Promise<PluggyReading>
 ```
-- `PluggyInvestment` traz os campos da tabela e `movements`, os lançamentos dela. Validar com zod só os campos usados. `amount` da aplicação é obrigatório.
+- `PluggyInvestment` traz os campos da tabela e `movements`, os lançamentos dela. Validar com zod só os campos usados. `balance` da aplicação é obrigatório.
 - Ordem: chave, conexão, aplicações e, com no máximo 6 pedidos ao mesmo tempo, os lançamentos de cada uma. Ler todas as páginas.
 - Um prazo só, de 45 s, para a leitura inteira. Sem novas tentativas.
 - Todo pedido com `cache: "no-store"` e `redirect: "error"`, sempre para a base acima. Só o `/auth` é POST. Nunca pedir contas, cartões, transações bancárias nem identidade.
@@ -133,7 +133,7 @@ Função pura. Entram as aplicações `FIXED_INCOME` em BRL com `subtype` `CDB` 
   - Com vencimento, o nome termina em ", vence em 02/06/2027". No CDB, começa com "CDB" e o nome do emissor.
   - `percentualIndexador` recebe `rate`. A taxa fixa vai para `spread` quando há índice e para `taxaContratada` quando não há. `emissor` é o `issuer`; natureza renda fixa, exposição nacional, BRL.
   - `chave`: produto (`rdb` ou `cdb:` + CNPJ), índice, percentual, taxa fixa e vencimento, separados por `|`, com texto vazio no que falta e os decimais normalizados (`100.0` vira `100`). Exemplo: `rdb|CDI|100||`. Ela fica gravada no banco e não pode mudar depois.
-- **Saldo**: a soma exata dos `amount` do grupo, em `saldoInformado`, com `quantidade` nula. Todas as posições da leitura têm a mesma data: a mais recente entre os `date` das aplicações, no dia de São Paulo.
+- **Saldo**: a soma exata dos `balance` do grupo, em `saldoInformado`, com `quantidade` nula. Todas as posições da leitura têm a mesma data: a mais recente entre os `date` das aplicações, no dia de São Paulo.
 - **Aplicação que sumiu**: `known` traz o que este conector já gravou na carteira. O que não veio nesta leitura entra no lote com saldo zero. A lista é completa, e o saldo antigo continuaria somando, por exemplo quando a taxa de um depósito muda e ele troca de grupo.
 - **Movimentações**: `BUY` é `aporte` e `SELL` é `resgate`, ligados à aplicação. `valor` é o `amount`; `taxas` é imposto de renda mais IOF, ou nulo se der zero; `quantidade` e `precoUnitario` são nulos. Outro `type`, ou lançamento sem `amount`, fica fora, com aviso.
 - **Data da movimentação**: os dez primeiros caracteres de `date`. Converter para São Paulo daria a véspera.
@@ -152,7 +152,7 @@ Função pura. Entram as aplicações `FIXED_INCOME` em BRL com `subtype` `CDB` 
 - `sync`: ler a Pluggy; buscar em `assets` as aplicações do conector `pluggy` na carteira; converter. Sem as chaves, nenhum pedido é feito.
 
 ### 5. valuation.ts, renda fixa encerrada
-Em `valueFixedIncome`, a posição cujo saldo mais recente é zero passa a `zerada` e sai da Carteira, desde que não tenha quantidade positiva nem movimentação depois desse saldo. Vale para toda renda fixa. Hoje ela fica para sempre na lista, com R$ 0,00.
+Em `valueFixedIncome`, a posição cujo saldo mais recente é zero passa a `zerada` e sai da Carteira, desde que não tenha quantidade positiva nem movimentação depois desse saldo. Vale para toda renda fixa. Hoje ela fica para sempre na lista, com R$ 0,00. A regra que já existe para o Tesouro com quantidade zero não muda: comprado e vendido por inteiro depois do saldo zero, ele continua saindo da Carteira.
 
 ### 6. Tela
 - `SyncForm` recebe `connectorId`. A página mostra o formulário em todo conector com `sincronizar: true`, desabilitado na Demo e quando a capacidade é `nao_configurado`. Na Demo, o conector novo também mostra "Disponível na carteira pessoal.".
@@ -180,7 +180,7 @@ Só estes quatro:
 ## Critérios de aceite
 - [ ] Sincronizar de novo não cria movimentação, mesmo com todos os IDs trocados e as listas em outra ordem.
 - [ ] Dois lançamentos idênticos no mesmo dia entram; um terceiro, que aparece depois, entra uma vez.
-- [ ] A soma das posições é igual à soma dos `amount` que entram em toda leitura aceita: também quando muda a taxa de um depósito, quando um resgatado perde os dados e quando um grupo inteiro some.
+- [ ] A soma das posições é igual à soma dos `balance` que entram em toda leitura aceita: também quando muda a taxa de um depósito, quando um resgatado perde os dados e quando um grupo inteiro some.
 - [ ] Lista vazia, conexão fora de `UPDATED`, erro de chave, 429, prazo esgotado e resposta fora do formato: o erro da tabela, e contas, aplicações, movimentações e saldos como estavam.
 - [ ] Um lançamento de `2026-03-09T00:00:00.000Z` fica em 09/03. Um saldo de `2026-03-10T01:30:00.000Z` também.
 - [ ] A migration passa num banco novo e num banco com dados que parou na 0002.
@@ -192,7 +192,7 @@ Só estes quatro:
 - [ ] `pnpm lint; pnpm typecheck; pnpm test` e o build passam.
 
 ## Testes obrigatórios
-Dados fictícios. O `fetch` simulado devolve texto JSON, para conferir que os dígitos chegam iguais ao banco.
+Dados fictícios. O `fetch` simulado devolve texto JSON, para conferir que os dígitos chegam iguais ao banco. Nas aplicações com saldo, `amount` e `balance` vêm diferentes, para o teste falhar se o app usar o bruto.
 - **pluggy.test.ts**, com PGlite e `runConnector`: os critérios de repetição, soma, erro e data; páginas nas duas listas; cada linha da tabela de erros; falha no meio dos lançamentos, sem gravar nada.
 - **nubank-batch.test.ts**: cada linha da tabela de remuneração, com nome e `chave`; vencimento; CDB de outro emissor; cada aviso; `known` ausente da leitura.
 - **connector-migration.test.ts**: aplicar até a 0002 numa cópia da pasta drizzle, gravar uma conta e aplicar a 0003.
