@@ -4,6 +4,8 @@ A importação da B3, o Mercado Bitcoin e os preços de mercado estão na spec 0
 
 ## Importações
 - Desfazer uma importação pela tela. As movimentações já guardam a execução que as criou; posições e preços, não.
+- Papel que some de uma Posição nova sem venda na Movimentação continua na Carteira, sem aviso.
+- Extrato de Negociação, renda fixa de bancos, empréstimo de ações e transferência de custódia, se aparecerem nos arquivos.
 - Dinheiro parado na Rico: hoje as contas da B3 não acompanham saldo em conta. Avaliar depósitos e saques lançados à mão, se a queda do patrimônio entre venda e reinvestimento incomodar.
 
 ## Provedores de mercado

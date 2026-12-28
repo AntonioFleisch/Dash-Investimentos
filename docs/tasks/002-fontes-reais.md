@@ -64,7 +64,7 @@ Tasks da mesma rodada não têm arquivo em comum. Quem é dono do quê na rodada
 | --- | --- |
 | 002b | src/lib/domain (menos dates.ts), src/components, manual.ts e as telas Visão geral, Carteira, Movimentações e Ativo |
 | 002c | persist-batch.ts, sync-runs.ts e, em conexoes, actions.ts, forms.tsx e a rota de upload |
-| 002d | b3-import.ts, os arquivos novos de leitura, package.json (leitor de .xlsx) e os testes da B3 |
+| 002d | b3-import.ts, os arquivos novos de leitura, base.ts (só `UploadedFile`), persist-batch.ts, package.json (leitor de .xlsx), os testes da B3 e, em conexoes, forms.tsx e a rota de upload |
 | 002e | mercado-bitcoin.ts, os arquivos novos do cliente e os testes do Mercado Bitcoin |
 | 002f | src/lib/market, price-queries.ts, dates.ts, .env.example, README.md e, em conexoes, page.tsx e os arquivos de preços |
 
@@ -77,15 +77,11 @@ A 002d e a 002e só são mescladas depois da 002b e da 002c. Sem elas, a tela di
 ## 7. Fontes que faltam
 
 ### 002d, B3
-Falta um arquivo de Posição e um de Movimentação, exportados pelo usuário e guardados fora do projeto. Pontos a resolver com eles na mão:
-- planilhas, colunas, formatos e tipos de movimentação;
-- se a Posição traz a data de referência. Se não trouxer, o formulário de envio, criado na 002c, ganha um campo de data;
-- ativo que some de uma Posição completa: encerrar ou avisar;
-- compras anteriores a 01/11/2019, que não aparecem na Movimentação;
-- transferência de custódia, que o contrato da 002a ainda não aceita;
-- aviso de duplicidade para o que não tem ticker: hoje `persist-batch.ts` compara só o ticker, então um título do Tesouro ou um RDB do Nubank lançado à mão e também importado conta em dobro sem aviso. No Tesouro, comparar título e vencimento;
-- identificação de cada linha: hash do conteúdo normalizado mais o número de ordem entre linhas idênticas do mesmo dia;
-- leitor de .xlsx que dê o texto original das células, com limite de tamanho descompactado.
+Resolvido em 2026-12-28, com um extrato de Movimentação e um de Posição do usuário. O formato e as regras estão em docs/tasks/002d-leitura-b3.md. O que os arquivos mostraram:
+- a Posição não traz a data de referência: o formulário de envio ganha um campo de data;
+- a corretora aparece como XP, nunca como Rico: é a conta da Rico do usuário;
+- somando as movimentações, todas as quantidades da Posição batem, desde que "Atualização" não seja somada;
+- não há RDB do Nubank nos arquivos; o aviso de duplicidade passa a valer também para o Tesouro, que não tem ticker.
 
 ### 002e, Mercado Bitcoin
 Falta a página da documentação da API v4, salva pelo navegador. Pontos a resolver: endpoints de saldo, ordens e extrato; permissões da chave, que deve ser só de leitura; limites; fonte do preço de cripto; e o risco da Vercel, da seção 3.
