@@ -49,7 +49,7 @@ export async function listManualEntries(db: Db): Promise<ManualEntries>; // come
 - Uma por operação de manual.ts: criar, editar e excluir conta, aplicação, movimentação, transferência e saldo. Assinatura: `(formData: FormData) => Promise<ActionResult>`. Nas de editar e excluir, o `id` vem no FormData; se não for UUID, "Registro não encontrado.", sem consultar o banco.
 - Sequência: `await requireSession()` → carteira `pessoal` por `getSelectedPortfolio()` → schema de manual-schemas.ts → `runOperation(() => manual.ts)` → `revalidatePath('/', 'layout')`, porque um lançamento afeta todas as telas.
 - Só manual.ts fica dentro de `runOperation`. Sem sessão, o redirect do Next é um erro lançado, e dentro dele viraria mensagem de erro.
-- Erro de validação: "<rótulo do campo>: <mensagem do schema>", um por linha; sem campo, só a mensagem. Motivo: a aplicação tem três campos decimais com a mesma mensagem, e sem o rótulo não dá para saber qual corrigir.
+- Erro de validação: `<rótulo do campo>: <mensagem do schema>`, um por linha; sem campo, só a mensagem. Motivo: a aplicação tem três campos decimais com a mesma mensagem, e sem o rótulo não dá para saber qual corrigir.
 - Duas recusas antes do schema, que aceitaria os dois casos sem avisar:
   - aplicação em branco onde ela é opcional (aporte, resgate, provento, taxa e transferência) → "Aplicação: Escolha a aplicação ou Saldo em conta." A opção "Saldo em conta" envia `assetId=saldo_em_conta`, que a action troca por vazio. Motivo: em branco, o schema grava em conta, e um aporte de RDB contaria em dobro no patrimônio depois do primeiro saldo;
   - movimentação sem o campo `moeda` → "Moeda: Informe a moeda." Motivo: quando o campo falta, o schema preenche BRL, e uma compra em dólar entraria em reais.

@@ -1,12 +1,15 @@
 # Backlog
 
-A importação da B3, o Mercado Bitcoin e os preços de mercado estão na spec 002 (docs/tasks/002-fontes-reais.md).
+A importação da B3, os RDBs do Nubank e os preços de mercado estão na spec 002 (docs/tasks/002-fontes-reais.md).
 
 ## Importações
 - Desfazer uma importação pela tela. As movimentações já guardam a execução que as criou; posições e preços, não.
 - Papel que some de uma Posição nova sem venda na Movimentação continua na Carteira, sem aviso.
 - Extrato de Negociação, renda fixa de bancos, empréstimo de ações e transferência de custódia, se aparecerem nos arquivos.
 - Dinheiro parado na Rico: hoje as contas da B3 não acompanham saldo em conta. Avaliar depósitos e saques lançados à mão, se a queda do patrimônio entre venda e reinvestimento incomodar.
+- Corretora de cripto: a do Mercado Bitcoin foi adiada, porque a plataforma vai mudar.
+- Rico pelo Open Finance: a Pluggy também cobre a corretora. Avaliar no lugar dos arquivos da B3.
+- Dinheiro parado na conta do Nubank, que a Pluggy também informa.
 
 ## Provedores de mercado
 - Preço do passado para ações, FIIs, ETFs e BDRs, sem ajuste por proventos. Até lá, o gráfico depende das Posições de fim de mês importadas.
@@ -19,6 +22,7 @@ A importação da B3, o Mercado Bitcoin e os preços de mercado estão na spec 0
 
 ## Precificação de renda fixa
 - Curva contratual vs marcação a mercado; metodologias por classe; rendimento automático do RDB pelo CDI.
+- Saldo do RDB nos meses anteriores à primeira leitura, calculado pelos lançamentos e pelo CDI do Banco Central. Até lá, esses meses aparecem como parciais.
 
 ## Reconciliação
 - Tela de divergências entre posição calculada e informada; duplicidade entre fontes.

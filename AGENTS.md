@@ -1,6 +1,6 @@
 # Dashboard de Investimentos
 
-Dashboard pessoal, SOMENTE OBSERVAÇÃO: consolida Rico e Tesouro Direto (extrato B3), Nubank (RDB, lançamento manual) e Mercado Bitcoin (API read-only). Nunca envia ordens, movimenta dinheiro ou armazena senhas de instituições.
+Dashboard pessoal, SOMENTE OBSERVAÇÃO: consolida Rico e Tesouro Direto (extrato B3), Nubank (RDB, Open Finance) e Mercado Bitcoin (API read-only). Nunca envia ordens, movimenta dinheiro ou armazena senhas de instituições.
 
 ## Papéis e fluxo
 
