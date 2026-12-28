@@ -93,3 +93,12 @@ Formato: data — decisão — motivo.
 - 2026-12-28 — Juros sobre capital próprio entram pelo Valor da Operação, sem preço unitário — o valor já vem sem o imposto, e o preço é bruto. O dinheiro do leilão de frações entra como provento, porque a fração já saiu da posição em outra linha.
 - 2026-12-28 — Papel de final 11 que o nome não identifica entra como "outros, não classificado", e a Posição completa a classe — o final 11 serve para FII, ETF e unit.
 - 2026-12-28 — Planilhas lidas com fflate e saxes, sem biblioteca de Excel — são pequenas e deixam ler o texto original dos números, sem passar por number.
+- 2026-12-28 — Sincronização do Mercado Bitcoin (002e) adiada (escolha do usuário) — a plataforma de cripto vai mudar, e a API recusou pedidos feitos por programa.
+- 2026-12-28 — RDB do Nubank lido pelo Open Finance, com a Pluggy (escolha do usuário) — é gratuito para os próprios dados, a autorização é dada no app do Nubank e nenhuma senha passa pelo app. Substitui o lançamento manual, que continua disponível. A sincronização é por botão, como a dos preços.
+- 2026-12-28 — Os depósitos do Nubank com a mesma remuneração são uma só aplicação no app, e o vencimento só separa quando não há resgate diário — o banco cria um RDB por depósito, e com a mesma taxa e a mesma liquidez eles se equivalem.
+- 2026-12-28 — O saldo do RDB é o bruto — é como o app já trata o Tesouro, e o líquido depende do dia do resgate.
+- 2026-12-28 — Lista vazia ou conexão inativa na Pluggy é erro, e nada é gravado — com a autorização vencida, ela responde com sucesso e lista vazia. Já numa lista com aplicações, a que não veio vale zero — a lista é completa, e o saldo antigo continuaria somando.
+- 2026-12-28 — Movimentação do Nubank é identificada por tipo, data, valor e ordem entre as iguais, não pelo ID da Pluggy — o ID muda se a conexão for refeita, e tudo entraria de novo.
+- 2026-12-28 — Os lançamentos do último ano são importados mesmo sem o saldo da época — sem eles, o gráfico mostraria um salto falso no dia da primeira leitura; com eles, os meses anteriores aparecem como parciais.
+- 2026-12-28 — Renda fixa com saldo zero e sem movimentação depois dele é posição encerrada e sai da Carteira — ficava para sempre na lista com R$ 0,00.
+- 2026-12-28 — `connectors.tipo` vira texto — o Postgres não deixa usar um valor novo de enum na mesma transação, e o Drizzle aplica todas as migrations pendentes numa só. O conector novo passaria nos testes, com banco vazio, e falharia no Neon.
