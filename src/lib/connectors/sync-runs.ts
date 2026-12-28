@@ -1,10 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import type { Db } from "@/lib/db/create";
 import { syncRuns, type SyncRunRow } from "@/lib/db/schema";
 import type { ConnectorId, PortfolioId } from "@/lib/domain/types";
 import { emptyResult, type ConnectorContext, type ConnectorResult, type UploadedFile } from "./base";
+import { persistBatch, type BatchResult } from "./persist-batch";
 import { CONNECTORS, getConnector } from "./registry";
 
 export interface ConnectorStatus {
@@ -17,9 +18,24 @@ export interface ConnectorStatus {
 
 const failure = "Não foi possível executar o conector.";
 
+const saveFailure = "Não foi possível gravar os dados. Nada foi alterado.";
+
+function postgresCode(error: unknown) {
+  const cause = error instanceof Error && error.cause ? error.cause : error;
+  if (typeof cause !== "object" || !cause || !("code" in cause)) return "";
+  return typeof cause.code === "string" && /^[0-9A-Z]{5}$/.test(cause.code) ? cause.code : "";
+}
+
 export async function runConnector(
   ctx: ConnectorContext, connectorId: ConnectorId, action: "sync" | { file: UploadedFile },
-): Promise<{ syncRunId: string; result: ConnectorResult }> {
+): Promise<{ syncRunId: string; result: ConnectorResult; gravacao: BatchResult | null }> {
+  await ctx.db.update(syncRuns).set({
+    resultado: "erro", erro: "Execução interrompida.", finalizadoEm: ctx.now, registrosProcessados: 0,
+  }).where(and(
+    eq(syncRuns.portfolioId, ctx.portfolioId), eq(syncRuns.resultado, "em_processamento"),
+    lt(syncRuns.iniciadoEm, new Date(ctx.now.getTime() - 15 * 60_000)),
+  ));
+
   const syncRunId = randomUUID();
   await ctx.db.insert(syncRuns).values({
     id: syncRunId, connectorId, portfolioId: ctx.portfolioId,
@@ -35,14 +51,36 @@ export async function runConnector(
     result = emptyResult(failure);
   }
   const { arquivoHash, arquivoNome } = result.metadados;
-  await ctx.db.update(syncRuns).set({
-    resultado: result.resultado, finalizadoEm: new Date(),
-    registrosProcessados: result.lote.transacoes.length + result.lote.posicoes.length,
-    erro: result.resultado === "erro" ? failure : null,
+  const metadata = {
     arquivoHash, arquivoNome,
     arquivoTamanho: arquivoHash && action !== "sync" ? action.file.bytes.length : null,
+  };
+  if (result.resultado === "sucesso") {
+    const { lote, avisos } = result;
+    try {
+      return await ctx.db.transaction(async (tx) => {
+        const gravacao = await persistBatch(tx, { portfolioId: ctx.portfolioId, connectorId, syncRunId }, lote);
+        const warnings = [...avisos];
+        if (gravacao.repetidos.length) {
+          warnings.push(`Também há lançamentos de outra fonte para ${gravacao.repetidos.join(", ")}. ` +
+            "Se forem os mesmos investimentos, exclua os manuais: eles contam em dobro.");
+        }
+        await tx.update(syncRuns).set({
+          ...metadata, resultado: "sucesso", finalizadoEm: new Date(), avisos: warnings,
+          registrosProcessados: lote.transacoes.length + lote.posicoes.length + lote.precos.length,
+        }).where(eq(syncRuns.id, syncRunId));
+        return { syncRunId, result: { ...result, avisos: warnings }, gravacao };
+      });
+    } catch (error) {
+      console.error("Falha ao gravar a importação.", postgresCode(error));
+      result = { ...result, resultado: "erro", erros: [saveFailure] };
+    }
+  }
+  await ctx.db.update(syncRuns).set({
+    ...metadata, resultado: result.resultado, finalizadoEm: new Date(), avisos: result.avisos,
+    registrosProcessados: 0, erro: result.resultado === "erro" ? result.erros[0] ?? failure : null,
   }).where(eq(syncRuns.id, syncRunId));
-  return { syncRunId, result };
+  return { syncRunId, result, gravacao: null };
 }
 
 const latestFirst = [desc(syncRuns.iniciadoEm), desc(syncRuns.id)];

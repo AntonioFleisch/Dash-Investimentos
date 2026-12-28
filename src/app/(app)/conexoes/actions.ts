@@ -5,6 +5,7 @@ import { z } from "zod";
 import { GENERIC_ERROR, runOperation, type ActionResult } from "@/lib/action-result";
 import { requireSession } from "@/lib/auth/session";
 import { deleteDemoPortfolio } from "@/lib/connectors/demo-seed";
+import { describeImport } from "@/lib/connectors/persist-batch";
 import { runConnector } from "@/lib/connectors/sync-runs";
 import { getDb } from "@/lib/db/client";
 import { getSelectedPortfolio } from "@/lib/portfolio-selection";
@@ -21,13 +22,16 @@ export async function syncConnector(formData: FormData): Promise<ActionResult> {
   );
   if (!operation.ok) return operation;
 
+  const { result, gravacao } = operation.valor;
+  if (gravacao) {
+    revalidatePath("/", "layout");
+    return { ok: true, mensagem: describeImport(gravacao, result.avisos.length) };
+  }
   revalidatePath("/conexoes");
-  const { result } = operation.valor;
   if (result.resultado === "nao_implementado") {
     return { ok: false, mensagem: "A sincronização ainda não está implementada. Nenhuma consulta foi enviada." };
   }
-  if (result.resultado === "erro") return { ok: false, mensagem: result.erros[0] ?? GENERIC_ERROR };
-  return { ok: true, mensagem: "Sincronização concluída." };
+  return { ok: false, mensagem: result.erros[0] ?? GENERIC_ERROR };
 }
 
 export async function deleteDemoData(formData: FormData): Promise<ActionResult> {

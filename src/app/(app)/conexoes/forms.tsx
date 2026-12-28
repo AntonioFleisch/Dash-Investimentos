@@ -20,17 +20,17 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
   const ready = useReady();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState("");
+  const [result, setResult] = useState<ActionResult | null>(null);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const file = data.get("arquivo");
     if (file instanceof File && file.size > B3_MAX_BYTES) {
-      setMessage("O arquivo excede o limite de 4 MB.");
+      setResult({ ok: false, mensagem: "O arquivo excede o limite de 4 MB." });
       return;
     }
-    setMessage("");
+    setResult(null);
     startTransition(async () => {
       try {
         const response = await fetch("/conexoes/b3/upload", { method: "POST", body: data, redirect: "manual" });
@@ -39,10 +39,12 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
           return;
         }
         const body = await response.json();
-        setMessage(typeof body?.mensagem === "string" ? body.mensagem : genericError);
+        setResult(typeof body?.mensagem === "string"
+          ? { ok: response.ok && body.resultado === "sucesso", mensagem: body.mensagem }
+          : { ok: false, mensagem: genericError });
         router.refresh();
       } catch {
-        setMessage(genericError);
+        setResult({ ok: false, mensagem: genericError });
       }
     });
   }
@@ -52,13 +54,13 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
       <label htmlFor="arquivo" className="text-xs font-medium">Extrato B3 (.xlsx, até 4 MB)</label>
       <div className="flex flex-wrap items-center gap-2">
         <input id="arquivo" name="arquivo" type="file" accept={B3_ACCEPTED_EXTENSION} required
-          disabled={disabled || pending || !ready} onChange={() => setMessage("")}
+          disabled={disabled || pending || !ready} onChange={() => setResult(null)}
           className="control min-w-0 flex-1 basis-56 truncate file:mr-2 file:font-semibold disabled:opacity-50" />
         <Button type="submit" disabled={disabled || pending || !ready}>
           <Upload aria-hidden />{pending ? "Enviando…" : "Enviar arquivo"}
         </Button>
       </div>
-      {message && <Feedback result={{ ok: false, mensagem: message }} />}
+      <Feedback result={result} />
     </form>
   );
 }

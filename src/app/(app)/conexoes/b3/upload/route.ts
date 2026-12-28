@@ -1,6 +1,7 @@
 import { GENERIC_ERROR, runOperation } from "@/lib/action-result";
 import { requireSession } from "@/lib/auth/session";
 import { B3_MAX_BYTES } from "@/lib/connectors/limits";
+import { describeImport } from "@/lib/connectors/persist-batch";
 import { runConnector } from "@/lib/connectors/sync-runs";
 import { getDb } from "@/lib/db/client";
 import { getSelectedPortfolio } from "@/lib/portfolio-selection";
@@ -22,9 +23,10 @@ export async function POST(request: Request) {
     if (file.size > B3_MAX_BYTES) return reply(413, "O arquivo excede o limite de 4 MB.");
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const { result } = await runConnector({ db: getDb(), portfolioId, now: new Date() }, "b3_import", {
+    const { result, gravacao } = await runConnector({ db: getDb(), portfolioId, now: new Date() }, "b3_import", {
       file: { nome: file.name, tamanho: file.size, bytes },
     });
+    if (gravacao) return reply(200, describeImport(gravacao, result.avisos.length), "sucesso");
     if (result.resultado === "erro") return reply(400, result.erros[0] ?? GENERIC_ERROR);
     return reply(200, "Recebido, mas a importação ainda não está implementada. Nenhum dado foi gravado.", result.resultado);
   });
