@@ -7,9 +7,25 @@ export function formatDecimal(s: DecimalString, casas: number): string {
   return fraction ? `${grouped},${fraction}` : grouped;
 }
 
+function currencyAmount(s: DecimalString, moeda: string, places: number): string {
+  const amount = formatDecimal(s, places);
+  const symbol = moeda === "BRL" ? "R$" : moeda;
+  return amount.startsWith("-") ? `-${symbol} ${amount.slice(1)}` : `${symbol} ${amount}`;
+}
+
+export function formatMoney(s: DecimalString, moeda: string): string {
+  return currencyAmount(s, moeda, 2);
+}
+
 export function formatBRL(s: DecimalString): string {
-  const amount = formatDecimal(s, 2);
-  return amount.startsWith("-") ? `-R$ ${amount.slice(1)}` : `R$ ${amount}`;
+  return formatMoney(s, "BRL");
+}
+
+export function formatPrice(s: DecimalString, moeda: string): string {
+  const price = dec(s);
+  if (price.abs().gte("1")) return formatMoney(s, moeda);
+  const rounded = price.toSignificantDigits(4);
+  return currencyAmount(rounded.toFixed(), moeda, Math.max(2, rounded.decimalPlaces()));
 }
 
 export function formatQuantity(s: DecimalString): string {

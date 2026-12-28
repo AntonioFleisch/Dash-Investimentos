@@ -129,6 +129,24 @@ export function latestSnapshot(
   return latest;
 }
 
+export function affectsHolding(t: Transaction): boolean {
+  return t.tipo !== "provento" && t.tipo !== "taxa";
+}
+
+export function heldQuantity(
+  transactions: Transaction[], snapshots: Snapshot[], accountId: string, assetId: string, refDate: IsoDate,
+): DecimalString | null {
+  const base = latestSnapshot(snapshots.filter((s) => s.quantidade !== null), accountId, assetId, refDate);
+  let quantity = base?.quantidade != null ? dec(base.quantidade) : null;
+  for (const t of transactions) {
+    if (t.accountId !== accountId || t.assetId !== assetId || t.data > refDate ||
+        (base && t.data <= base.data) || !affectsHolding(t)) continue;
+    if (t.quantidade === null) return null;
+    quantity = quantity === null ? dec(t.quantidade) : quantity.plus(t.quantidade);
+  }
+  return quantity === null ? null : toDecimalString(quantity);
+}
+
 export function cashBalance(
   transactions: Transaction[], assets: Asset[], accountId: string, moeda: string, refDate: IsoDate,
 ): DecimalString {
@@ -136,7 +154,8 @@ export function cashBalance(
   let total = dec("0");
   for (const t of transactions) {
     if (t.data <= refDate && t.accountId === accountId && t.moeda === moeda) {
-      total = total.plus(cashEffect(t, t.assetId === null ? null : classes.get(t.assetId) ?? null));
+      const effect = cashEffect(t, t.assetId === null ? null : classes.get(t.assetId) ?? null);
+      if (effect !== null) total = total.plus(effect);
     }
   }
   return toDecimalString(total);

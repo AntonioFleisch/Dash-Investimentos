@@ -68,7 +68,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
             )}
             <div className="space-y-1 border-t p-4 text-xs text-muted-foreground">
               <p>Percentuais sobre o patrimônio avaliado da carteira inteira. O preço médio não é custo fiscal.</p>
-              <Sources portfolio={portfolio} />
+              <Sources valuation={filtered} />
             </div>
           </section>
         </>

@@ -1,3 +1,14 @@
+import type { PriceSource } from "@/lib/domain/types";
+
+const priceLabels: Record<PriceSource, string> = {
+  simulado: "simulado", b3: "Posição da B3", brapi: "brapi",
+  tesouro: "Tesouro Transparente", mercado_bitcoin: "Mercado Bitcoin",
+};
+
+export function priceSourceLabel(fonte: string) {
+  return priceLabels[fonte as PriceSource] ?? fonte;
+}
+
 export const dimensionLabels = {
   natureza: "Natureza", classe: "Classe", exposicao: "Exposição", agrupamento: "Instituição", indexador: "Indexador",
 };

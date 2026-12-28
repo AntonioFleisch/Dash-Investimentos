@@ -2,12 +2,12 @@ import { CASH_CLASSIFICATION, isFixedIncomeClass, isMarketClass } from "./classi
 import { daysBetween } from "./dates";
 import { dec, toDecimalString } from "./decimal";
 import { displayGroup } from "./grouping";
-import { cashEffect } from "./movements";
-import { averageCost, cashBalance, latestSnapshot, marketQuantity } from "./positions";
+import { cashEffect, tracksCash } from "./movements";
+import { affectsHolding, averageCost, cashBalance, heldQuantity, latestSnapshot, marketQuantity } from "./positions";
 import { FIXED_INCOME_STALE_DAYS, MARKET_STALE_DAYS, pickPrice } from "./prices";
 import type {
   Account, Asset, Classe, DecimalString, Exposicao, Indexador, InstitutionId,
-  IsoDate, Natureza, PortfolioDataset, Snapshot, Transaction,
+  IsoDate, Natureza, PortfolioDataset, Price, Snapshot, Transaction,
 } from "./types";
 
 export type ValuationStatus = "avaliada" | "zerada" | "sem_avaliacao" | "nao_avaliada_brl";
@@ -17,6 +17,8 @@ export type Alert =
   | { tipo: "quantidade_negativa" }
   | { tipo: "sem_preco" }
   | { tipo: "sem_saldo" }
+  | { tipo: "movimentacao_apos_saldo"; data: IsoDate }
+  | { tipo: "movimentacao_invalida" }
   | { tipo: "caixa_negativo"; saldoCalculado: DecimalString };
 
 export interface PositionValuation {
@@ -82,11 +84,53 @@ function markStale(p: PositionValuation, refDate: IsoDate, limit: number) {
   }
 }
 
-function valueFixedIncome(p: PositionValuation, snapshot: Snapshot | null, refDate: IsoDate) {
-  p.quantidade = snapshot?.quantidade ?? null;
+function valueByPrice(p: PositionValuation, quantity: DecimalString, price: Price, refDate: IsoDate) {
+  p.dataValor = price.data;
+  p.fonte = price.fonte;
+  p.precoUnitario = price.valor;
+  if (price.moeda !== "BRL") p.status = "nao_avaliada_brl";
+  else setValue(p, toDecimalString(dec(quantity).times(price.valor)));
+  markStale(p, refDate, MARKET_STALE_DAYS);
+}
+
+function valueFixedIncome(
+  p: PositionValuation, assetId: string, history: Transaction[], snapshots: Snapshot[],
+  prices: Price[], refDate: IsoDate,
+) {
+  const treasury = p.classificacao.classe === "tesouro";
+  const balances = treasury ? snapshots.filter((s) => s.saldoInformado !== null) : snapshots;
+  const snapshot = latestSnapshot(balances, p.accountId, assetId, refDate);
+  let lastMovement: IsoDate | null = null;
+  for (const t of history) {
+    if (t.accountId === p.accountId && affectsHolding(t) && (!lastMovement || t.data > lastMovement)) {
+      lastMovement = t.data;
+    }
+  }
+
+  p.quantidade = treasury
+    ? heldQuantity(history, snapshots, p.accountId, assetId, refDate)
+    : snapshot?.quantidade ?? null;
+  if (treasury && p.quantidade !== null) {
+    const quantity = dec(p.quantidade);
+    if (quantity.isZero() && (!snapshot || !lastMovement || snapshot.data <= lastMovement)) {
+      p.status = "zerada";
+      return;
+    }
+    if (quantity.gt("0")) {
+      const price = pickPrice(prices, assetId, refDate);
+      if (price && (!snapshot || price.data >= snapshot.data)) {
+        valueByPrice(p, p.quantidade, price, refDate);
+        return;
+      }
+    }
+    if (quantity.lt("0")) p.alertas.push({ tipo: "quantidade_negativa" });
+  }
   if (snapshot?.saldoInformado == null) {
     p.alertas.push({ tipo: "sem_saldo" });
     return;
+  }
+  if (lastMovement && lastMovement > snapshot.data) {
+    p.alertas.push({ tipo: "movimentacao_apos_saldo", data: lastMovement });
   }
   p.dataValor = snapshot.data;
   p.fonte = snapshot.connectorId;
@@ -126,12 +170,7 @@ function valueMarket(
     p.alertas.push({ tipo: "sem_preco" });
     return;
   }
-  p.dataValor = price.data;
-  p.fonte = price.fonte;
-  p.precoUnitario = price.valor;
-  if (price.moeda !== "BRL") p.status = "nao_avaliada_brl";
-  else setValue(p, toDecimalString(quantity.times(price.valor)));
-  markStale(p, refDate, MARKET_STALE_DAYS);
+  valueByPrice(p, p.quantidade, price, refDate);
 }
 
 function totals(posicoes: PositionValuation[], dataReferencia: IsoDate): PortfolioValuation {
@@ -162,7 +201,9 @@ export function valuePortfolio(ds: PortfolioDataset, refDate: IsoDate): Portfoli
     t.data <= refDate && accountIds.has(t.accountId) && (t.assetId === null || byId.has(t.assetId)),
   );
 
+  const pricesByAsset = Map.groupBy(ds.prices, (price) => price.assetId);
   for (const asset of assets) {
+    const prices = pricesByAsset.get(asset.id) ?? [];
     const history = transactions.filter((t) => t.assetId === asset.id);
     const snapshots = ds.snapshots.filter((s) => s.data <= refDate && s.assetId === asset.id);
     for (const account of accounts) {
@@ -170,9 +211,9 @@ export function valuePortfolio(ds: PortfolioDataset, refDate: IsoDate): Portfoli
       if (!observed.length && !history.some((t) => t.accountId === account.id)) continue;
       const p = position(account, asset, asset.moeda);
       if (isMarketClass(asset.classe)) {
-        valueMarket(p, asset.id, history, observed, ds.prices, refDate);
+        valueMarket(p, asset.id, history, observed, prices, refDate);
       } else if (isFixedIncomeClass(asset.classe)) {
-        valueFixedIncome(p, latestSnapshot(observed, account.id, asset.id, refDate), refDate);
+        valueFixedIncome(p, asset.id, history, observed, prices, refDate);
       } else if (history.some((t) => t.accountId === account.id && t.quantidade !== null)) {
         if (dec(marketQuantity(history, account.id, asset.id, refDate)).isZero()) p.status = "zerada";
       }
@@ -181,19 +222,24 @@ export function valuePortfolio(ds: PortfolioDataset, refDate: IsoDate): Portfoli
   }
 
   for (const account of accounts) {
+    if (!tracksCash(account)) continue;
     const history = transactions.filter((t) => t.accountId === account.id);
+    const invalid = new Set<string>();
     const currencies = new Set<string>();
     for (const t of history) {
       const classe = t.assetId === null ? null : byId.get(t.assetId)?.classe ?? null;
-      if (!dec(cashEffect(t, classe)).isZero()) currencies.add(t.moeda);
+      const effect = cashEffect(t, classe);
+      if (effect === null) invalid.add(t.moeda);
+      if (effect === null || !dec(effect).isZero()) currencies.add(t.moeda);
     }
     for (const moeda of currencies) {
       const balance = cashBalance(history, assets, account.id, moeda, refDate);
-      if (dec(balance).isZero()) continue;
+      if (!invalid.has(moeda) && dec(balance).isZero()) continue;
       const p = position(account, null, moeda);
       p.fonte = "movimentações";
       p.dataValor = refDate;
-      if (dec(balance).lt("0")) p.alertas.push({ tipo: "caixa_negativo", saldoCalculado: balance });
+      if (invalid.has(moeda)) p.alertas.push({ tipo: "movimentacao_invalida" });
+      else if (dec(balance).lt("0")) p.alertas.push({ tipo: "caixa_negativo", saldoCalculado: balance });
       else setValue(p, balance);
       positions.push(p);
     }

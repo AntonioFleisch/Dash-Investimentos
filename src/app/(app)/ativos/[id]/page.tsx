@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { priceSourceLabel } from "@/components/labels";
 import { label, PageHeader, positionValue } from "@/components/portfolio";
 import { alertMessage } from "@/components/position-row";
 import { requireSession } from "@/lib/auth/session";
@@ -9,7 +10,7 @@ import type { AssetRow } from "@/lib/db/schema";
 import { getAssetDetail, listTransactions } from "@/lib/db/transaction-queries";
 import { isFixedIncomeClass } from "@/lib/domain/classification";
 import { groupPositions } from "@/lib/domain/filters";
-import { formatDate, formatPlainDecimal, formatQuantity } from "@/lib/domain/format";
+import { formatDate, formatPlainDecimal, formatPrice, formatQuantity } from "@/lib/domain/format";
 import type { ConnectorId, PortfolioDataset } from "@/lib/domain/types";
 import { valuePortfolio } from "@/lib/domain/valuation";
 import { defaultReferenceDate } from "@/lib/portfolio";
@@ -49,6 +50,7 @@ function Positions({ asset, ds, date }: { asset: AssetRow; ds: PortfolioDataset;
   if (!group) return <p className="panel">Sem posição em {formatDate(date)}.</p>;
   const accounts = new Map(ds.accounts.map((a) => [a.id, a]));
   const fixed = isFixedIncomeClass(asset.classe);
+  const reference = asset.classe === "tesouro" ? "Preço ou saldo informado" : fixed ? "Saldo informado" : "Preço unitário";
   return (
     <section className="panel overflow-hidden p-0 sm:p-0">
       <div className="p-4">
@@ -62,14 +64,16 @@ function Positions({ asset, ds, date }: { asset: AssetRow; ds: PortfolioDataset;
             <tr>
               <th className="text-left">Conta</th><th className="text-left">Instituição</th>
               <th className="text-left">Custodiante</th><th>Quantidade</th>
-              <th>{fixed ? "Saldo informado" : "Preço unitário"}</th><th>Valor</th>
+              <th>{reference}</th><th>Valor</th>
             </tr>
           </thead>
           <tbody>
             {group.rows.map((p) => {
               const account = accounts.get(p.accountId)!;
               const foreign = p.status === "nao_avaliada_brl";
-              const source = fixed && p.fonte ? getConnector(p.fonte as ConnectorId).nome : "Preço simulado";
+              const source = !p.fonte ? null : p.precoUnitario === null
+                ? getConnector(p.fonte as ConnectorId).nome
+                : p.fonte === "simulado" ? "Preço simulado" : priceSourceLabel(p.fonte);
               return (
                 <tr key={p.accountId}>
                   <td className="text-left font-medium">{account.descricao}
@@ -77,9 +81,10 @@ function Positions({ asset, ds, date }: { asset: AssetRow; ds: PortfolioDataset;
                   </td>
                   <td className="text-left">{label(p.agrupamento)}</td>
                   <td className="text-left">{account.custodiante ?? label(p.institutionId)}</td>
-                  <td>{p.quantidade === null ? "—" : formatQuantity(p.quantidade)}</td>
+                  <td>{p.quantidade !== null ? formatQuantity(p.quantidade) : fixed ? "—" : "Indisponível"}</td>
                   <td colSpan={foreign ? 2 : 1}>
-                    {foreign ? "Sem conversão para BRL" : positionValue(fixed ? p.valor : p.precoUnitario)}
+                    {foreign ? "Sem conversão para BRL" : p.precoUnitario !== null
+                      ? formatPrice(p.precoUnitario, p.moeda) : positionValue(p.valor)}
                     {p.dataValor && <p className="text-xs text-muted-foreground">{formatDate(p.dataValor)} · {source}</p>}
                   </td>
                   {!foreign && <td className="font-semibold">{positionValue(p.valor)}</td>}
@@ -102,7 +107,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   const date = defaultReferenceDate(portfolio, new Date());
   const [ds, { linhas }] = await Promise.all([
     getPortfolioDataset(db, portfolio, date),
-    listTransactions(db, portfolio, { filtros: { assetId: asset.id }, ordem: "data_desc" }, 1, 10),
+    listTransactions(db, portfolio, { filtros: { assetId: asset.id, ate: date }, ordem: "data_desc" }, 1, 10),
   ]);
   return (
     <>
