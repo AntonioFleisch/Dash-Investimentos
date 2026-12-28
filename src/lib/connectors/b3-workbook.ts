@@ -2,6 +2,7 @@ import "server-only";
 import { crc32 } from "node:zlib";
 import { unzipSync } from "fflate";
 import { SaxesParser } from "saxes";
+import { B3_MAX_BYTES } from "./limits";
 
 export type SheetRow = { linha: string; celulas: Record<string, string> };
 export type Sheet = { nome: string; colunas: string[]; linhas: SheetRow[] };
@@ -23,7 +24,7 @@ function extract(bytes: Uint8Array) {
     filter({ name, originalSize }) {
       if (![workbook, links, strings].includes(name) && !worksheet.test(name)) return false;
       total += originalSize;
-      if (total > 32 * 1024 * 1024 || sizes.has(name)) invalid();
+      if (total > B3_MAX_BYTES || sizes.has(name)) invalid();
       sizes.set(name, originalSize);
       return true;
     },
@@ -110,6 +111,8 @@ function readSheet(nome: string, xml: Uint8Array | undefined, shared: Map<string
         celulas = Object.create(null);
       } else if (name === "c") {
         column = /^([A-Z]{1,3})\d+$/.exec(attrs.r ?? "")?.[1] ?? invalid();
+        // CV é a centésima coluna do Excel, inclusive em linhas com lacunas.
+        if (column.length > 2 || (column.length === 2 && column > "CV")) invalid();
         if (linha !== "1" && !headers.has(column)) column = "";
         type = attrs.t ?? "";
         value = "";
@@ -124,7 +127,7 @@ function readSheet(nome: string, xml: Uint8Array | undefined, shared: Map<string
         value = value.trim();
         if (type === "s" && value) value = shared.get(value) ?? invalid();
         if (linha === "1") {
-          if (value && !/^(Conta|CNPJ|Escriturador)$/i.test(value)) headers.set(column, value);
+          if (value && !/^(Conta|CNPJ|Escriturador)/i.test(value)) headers.set(column, value);
         } else {
           celulas[headers.get(column)!] = value;
         }

@@ -113,6 +113,18 @@ it.each(["Movimentação", "Posição"])("começando por %s, completa a mesma ca
   expect(await counts()).toEqual([2, 3, 5, 3, 2]);
 });
 
+it("preserva a exposição internacional da Posição quando a Movimentação só identifica a classe", async () => {
+  await upload(b3File([{ name: "Outra", rows: [
+    stocks, [unknown, xp, "TEST11", "", "Internacional", numeric("1"), "-"],
+  ] }]), data);
+  expect((await db.select().from(assets))[0]).toMatchObject({ classe: "outros", exposicao: "internacional" });
+  const etf = [...purchase.slice(0, 3), "TEST11 - ETF TESTE", ...purchase.slice(4)];
+  await upload(b3File([{ name: "Movimentação", rows: [movement, etf] }]));
+  expect(await db.select().from(assets)).toEqual([
+    expect.objectContaining({ ticker: "TEST11", classe: "etf", exposicao: "internacional" }),
+  ]);
+});
+
 it("completa a exposição desconhecida sem precisar mudar a classe", async () => {
   const etf = [...purchase.slice(0, 3), "TEST11 - ETF TESTE", ...purchase.slice(4)];
   await upload(b3File([{ name: "Movimentação", rows: [movement, etf] }]));
@@ -164,7 +176,7 @@ it("recusa arquivos inteiros sem expor células, com metadados e sem gravar a ca
   const cases: [Uint8Array, string, string][] = [
     [new Uint8Array([0, 1]), "", unreadable],
     [b3File(tabs, (files) => { files["xl/workbook.xml"] = "<!DOCTYPE workbook>" + files["xl/workbook.xml"]; }), data, unreadable],
-    [b3File(tabs, (files) => { files["xl/sharedStrings.xml"] += " ".repeat(32 * 1024 * 1024); }), data, unreadable],
+    [b3File(tabs, (files) => { files["xl/sharedStrings.xml"] += " ".repeat(4 * 1024 * 1024); }), data, unreadable],
     [b3File([{ name: "Negociação", rows: [["Data"]] }]), "", "Este arquivo não é um extrato de Movimentação nem de Posição da B3."],
     [report, "", "Informe a data da posição, a mesma escolhida no site da B3."],
     [b3File([{ name: "Movimentação", rows: [movement, purchase, [...purchase.slice(0, 7), "privado-123"]] }]), "",

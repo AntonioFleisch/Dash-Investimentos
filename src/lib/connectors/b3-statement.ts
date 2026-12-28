@@ -122,7 +122,8 @@ function skipped(count: number) {
 
 // Só rótulos de categorias, nunca o produto inteiro ou uma identificação numérica.
 function label(text: string, fallback: string) {
-  return /^[\p{L}\p{M} .+()&'/-]{1,100}$/u.test(text) ? text : fallback;
+  if (!/^[\p{L}\p{M}\d .+()&'/-]{1,100}$/u.test(text)) return fallback;
+  return text.replace(/\D/g, "").length <= 3 ? text : fallback;
 }
 
 type Warning = { title: string; count: number; first: string; last: string; products: Set<string> };
@@ -207,7 +208,9 @@ function positions(sheets: Sheet[], data: string, result: ConnectorResult, regis
   for (const sheet of sheets) {
     const title = `Planilha "${label(sheet.nome, "desconhecida")}"`;
     const treasury = has(sheet, bondColumns);
+    const fields = sheet.colunas.filter((column) => common.includes(column) || column.startsWith("Código"));
     const rows = sheet.linhas.filter(({ celulas: c }) => {
+      if (fields.length && !fields.some((field) => c[field])) return false;
       const first = Object.values(c).find(Boolean);
       return first && normalize(first) !== "TOTAL";
     });
@@ -266,7 +269,8 @@ export function readStatement(sheets: Sheet[], today: IsoDate, positionDate?: Is
   };
 
   let parsed: ConnectorResult;
-  if (sheets.some((sheet) => has(sheet, stockColumns) || has(sheet, bondColumns))) {
+  const isPosition = sheets.some((sheet) => has(sheet, stockColumns) || has(sheet, bondColumns));
+  if (isPosition) {
     if (!positionDate) return emptyResult("Informe a data da posição, a mesma escolhida no site da B3.");
     if (positionDate > today) return emptyResult("A data da posição não pode ser futura.");
     parsed = positions(sheets, positionDate, result, register);
@@ -280,7 +284,8 @@ export function readStatement(sheets: Sheet[], today: IsoDate, positionDate?: Is
   result.lote.ativos = [...assets.values()];
   for (const asset of result.lote.ativos) {
     if (asset.classe === "outros") {
-      result.avisos.push(`Classe não identificada: ${asset.ticker}. Importe uma Posição em que o papel apareça.`);
+      const hint = isPosition ? "" : " Importe uma Posição em que o papel apareça.";
+      result.avisos.push(`Classe não identificada: ${asset.ticker}.${hint}`);
     }
   }
   return result;

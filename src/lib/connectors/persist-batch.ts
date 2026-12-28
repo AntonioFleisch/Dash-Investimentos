@@ -139,7 +139,8 @@ export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): P
       set: {
         classe: sql`excluded.classe`,
         natureza: sql`case when ${unclassified} then excluded.natureza else ${assets.natureza} end`,
-        exposicao: sql`case when ${unclassified} or ${assets.exposicao} = 'desconhecida'
+        exposicao: sql`case when excluded.exposicao <> 'desconhecida'
+          and (${unclassified} or ${assets.exposicao} = 'desconhecida')
           then excluded.exposicao else ${assets.exposicao} end`,
         ticker: sql`coalesce(${assets.ticker}, excluded.ticker)`,
         mercado: sql`coalesce(${assets.mercado}, excluded.mercado)`,

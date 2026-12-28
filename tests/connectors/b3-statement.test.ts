@@ -65,6 +65,15 @@ it("agrupa os avisos sem mostrar dados do título e não soma Atualização", ()
   ]);
 });
 
+it("mostra até três dígitos no nome da instituição e oculta quatro mesmo separados", () => {
+  const result = read(row("Dividendo", "Credito", product, "Banco 123"),
+    row("Dividendo", "Credito", product, "Banco 12-34"));
+  expect(result.avisos).toEqual([
+    '"Dividendo" (credito) em Banco 123: 1 linha fora da importação, em 11/12/2025. Produtos: TEST3.',
+    '"Dividendo" (credito) em instituição não identificada: 1 linha fora da importação, em 11/12/2025. Produtos: TEST3.',
+  ]);
+});
+
 it("avisa sobre lados trocados, falta de quantidade ou valor e instituição não importada", () => {
   const result = read(row("Dividendo", "Debito"), row("Compra", "Debito", treasury), row("Venda", "Credito", treasury),
     row("Bonificação em Ativos", "Debito"), row("Fração em Ativos", "Credito"),
@@ -95,12 +104,15 @@ it("recusa 31/02 sem citar a célula", () => {
 });
 
 it("soma posições, ignora totais, identifica por planilha ou código e avisa sobre as demais", () => {
+  const footer = [[], [null, null, null, null, null, null, null, "Total"],
+    [null, null, null, null, null, null, null, numeric("26")]];
   const result = readStatement(readWorkbook(b3File([
-    { name: "Acoes", rows: [stocks, stock, stock, [product, xp, "TEST3", "", "", "-"], [], [null, "Total"], []] },
+    { name: "Acoes", rows: [[...stocks, "Valor Atualizado"], stock, stock, [product, xp, "TEST3", "", "", "-"], ...footer] },
     { name: "Outra", rows: [stocks, ["FIIS11 - FII TESTE", "Rico", "FIIS11", "", "", numeric("2"), "-"]] },
     { name: "ETF", rows: [stocks, ["ETFS11 - PAPEL", xp, "ETFS11", "", "Internacional", numeric("1"), "-"]] },
     { name: "BDR", rows: [stocks, ["BDRS11 - PAPEL", xp, "BDRS11", "", "", numeric("1"), "-"]] },
-    { name: "Renda Fixa", rows: [["Produto"], ["CDB"], ["CDB"], [], ["Total"]] },
+    { name: "Renda Fixa", rows: [["Produto", "Valor Atualizado"], ["CDB"], ["CDB"], [], [null, "Total"], [null, numeric("15")]] },
+    { name: "Resumo", rows: [["Valor Atualizado"], [], ["Total"], [numeric("15")]] },
   ])), today, today);
   expect(result.lote.posicoes).toHaveLength(4);
   expect(result.lote.posicoes[0]).toEqual({ ativo: "TEST3", conta: "rico", quantidade: "2", saldoInformado: null, data: today });
@@ -111,7 +123,15 @@ it("soma posições, ignora totais, identifica por planilha ou código e avisa s
   expect(result.avisos).toEqual([
     'Planilha "Acoes": 1 linha fora da importação, sem instituição, código ou quantidade reconhecida.',
     'Planilha "Renda Fixa": 2 linhas fora da importação.',
+    'Planilha "Resumo": 1 linha fora da importação.',
   ]);
+});
+
+it("avisa sobre classe desconhecida na Posição sem pedir outra Posição", () => {
+  const result = readStatement(readWorkbook(b3File([
+    { name: "Outra", rows: [stocks, ["TEST11 - PAPEL", xp, "TEST11", "", "", numeric("1"), "-"]] },
+  ])), today, today);
+  expect(result.avisos).toEqual(["Classe não identificada: TEST11."]);
 });
 
 it.each(["IPCA", "SELIC", "PREFIXADO", "outros"])("soma saldo e quantidade do Tesouro com indexador %s", (index) => {

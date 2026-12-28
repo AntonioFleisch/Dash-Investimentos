@@ -4,7 +4,10 @@ import { b3File, numeric } from "../helpers/b3-file";
 
 const tabs = [
   { name: "BDR", rows: [["A", "B", "C", "D"], [" ação ", null, numeric("12345678901.12345678"), { inline: " A & B " }]] },
-  { name: "ETF", rows: [["Produto", "Conta", "CNPJ", "Escriturador"], ["TEST11", "privado", "privado", "privado"]] },
+  { name: "ETF", rows: [
+    ["Produto", "Conta", "CNPJ", "Escriturador", "Conta de custódia", "CNPJ da Empresa", "CNPJ do Fundo", "Escriturador do Fundo"],
+    ["TEST11", "privado", "privado", "privado", "privado", "privado", "privado", "privado"],
+  ] },
 ];
 
 it("resolve vínculos fora de ordem e preserva textos, lacunas e números sem ler colunas privadas", () => {
@@ -36,13 +39,25 @@ it("recusa lixo, partes ausentes, DTD e XML malformado", () => {
   }
 });
 
-it("limita a soma descompactada das partes a 32 MB", () => {
-  const bytes = b3File(tabs, (files) => {
-    files["xl/worksheets/sheet1.xml"] += " ".repeat(16 * 1024 * 1024);
-    files["xl/worksheets/sheet2.xml"] += " ".repeat(16 * 1024 * 1024);
+it("aceita 4 MB descompactados e recusa um byte a mais na soma das partes", () => {
+  const file = (extra: number) => b3File(tabs, (files) => {
+    const size = Object.values(files).reduce((sum, xml) => sum + Buffer.byteLength(xml), 0);
+    files["xl/worksheets/sheet1.xml"] += " ".repeat(2 * 1024 * 1024);
+    files["xl/worksheets/sheet2.xml"] += " ".repeat(2 * 1024 * 1024 - size + extra);
   });
+  expect(readWorkbook(file(0))).toHaveLength(2);
+  const bytes = file(1);
   expect(bytes.length).toBeLessThan(1024 * 1024);
   expect(() => readWorkbook(bytes)).toThrow();
+});
+
+it("aceita a coluna 100 (CV) e recusa a 101 (CW) mesmo com lacunas", () => {
+  const file = (column: string) => b3File(tabs, (files) => {
+    const path = "xl/worksheets/sheet2.xml";
+    files[path] = files[path]!.replaceAll('r="D', 'r="' + column);
+  });
+  expect(readWorkbook(file("CV"))[0]!.linhas[0]!.celulas.D).toBe("A & B");
+  expect(() => readWorkbook(file("CW"))).toThrow();
 });
 
 it("recusa tamanho menor que o real mesmo quando só truncaria um espaço", () => {
