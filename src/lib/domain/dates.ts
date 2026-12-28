@@ -12,6 +12,12 @@ export function daysBetween(a: IsoDate, b: IsoDate): number {
   return (Date.parse(b) - Date.parse(a)) / 86400000;
 }
 
+export function addDays(d: IsoDate, n: number): IsoDate {
+  const date = new Date(d);
+  date.setUTCDate(date.getUTCDate() + n);
+  return date.toISOString().slice(0, 10);
+}
+
 export function endOfMonth(d: IsoDate): IsoDate {
   const date = new Date(d);
   date.setUTCMonth(date.getUTCMonth() + 1, 0);
