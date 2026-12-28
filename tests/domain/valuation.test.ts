@@ -192,3 +192,40 @@ it("calcula a variação patrimonial só com pontas conhecidas e percentual com 
     expect(v).toMatchObject({ diferenca: null, percentual: null });
   }
 });
+
+const otherAsset = { ...stock, classe: "outros" } as const;
+
+it("encerra Outros na data da venda total e deixa de marcar o patrimônio como parcial", () => {
+  const ds = dataset([deposit, buy, { ...sale, data: tomorrow, quantidade: "-10", valor: "100" }]);
+  ds.assets = [otherAsset];
+  expect(valuePortfolio(ds, day)).toMatchObject({
+    parcial: true, posicoes: [{ assetId: otherAsset.id, status: "sem_avaliacao" }],
+  });
+  expect(valuePortfolio(ds, tomorrow)).toMatchObject({
+    parcial: false, patrimonio: "100", posicoes: [{ tipo: "caixa", valor: "100" }],
+  });
+});
+
+it("mantém Outros sem avaliação após venda parcial", () => {
+  const ds = dataset([deposit, buy, sale]);
+  ds.assets = [otherAsset];
+  const v = valuePortfolio(ds, day);
+  expect(v.posicoes.find((p) => p.assetId === otherAsset.id)).toMatchObject({ status: "sem_avaliacao" });
+  expect(v.parcial).toBe(true);
+});
+
+it("mantém Outros sem avaliação na conta com apenas provento, mesmo com compra em outra conta", () => {
+  const ds = dataset([deposit, buy, {
+    ...deposit, accountId: incoming.accountId, assetId: otherAsset.id, tipo: "provento", fluxo: "nenhum",
+  }]);
+  ds.assets = [otherAsset];
+  const v = valuePortfolio(ds, day);
+  expect(v.posicoes.find((p) => p.accountId === incoming.accountId && p.assetId === otherAsset.id))
+    .toMatchObject({ status: "sem_avaliacao" });
+});
+
+it("não exibe RDB sem movimentação na véspera do primeiro saldo", () => {
+  const ds = dataset([], [{ ...snapshot, data: tomorrow }]);
+  expect(valuePortfolio(ds, day)).toMatchObject({ posicoes: [], parcial: false });
+  expect(valuePortfolio(ds, tomorrow).posicoes).toMatchObject([{ assetId: rdb.id, valor: "100" }]);
+});

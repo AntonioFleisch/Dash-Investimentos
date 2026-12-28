@@ -173,6 +173,8 @@ export function valuePortfolio(ds: PortfolioDataset, refDate: IsoDate): Portfoli
         valueMarket(p, asset.id, history, observed, ds.prices, refDate);
       } else if (isFixedIncomeClass(asset.classe)) {
         valueFixedIncome(p, latestSnapshot(observed, account.id, asset.id, refDate), refDate);
+      } else if (history.some((t) => t.accountId === account.id && t.quantidade !== null)) {
+        if (dec(marketQuantity(history, account.id, asset.id, refDate)).isZero()) p.status = "zerada";
       }
       if (p.status !== "zerada") positions.push(p);
     }

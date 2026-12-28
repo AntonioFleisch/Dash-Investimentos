@@ -85,3 +85,36 @@ it("isola carteiras com o mesmo ticker, repete o seed e apaga apenas a demo", as
   expect(await db.select().from(syncRuns)).toHaveLength(0);
   expect(await db.select().from(portfolios)).toHaveLength(2);
 }, 30000);
+
+it("restaura a carteira demo inteira se falhar a inserção de preços", async () => {
+  await replaceDemoPortfolio(db, new Date());
+  const read = () => Promise.all([
+    db.query.accounts.findMany({ orderBy: (t) => t.id }),
+    db.query.assets.findMany({ orderBy: (t) => t.id }),
+    db.select().from(syncRuns).orderBy(syncRuns.id),
+    db.select().from(transactions).orderBy(transactions.id),
+    db.query.positionSnapshots.findMany({ orderBy: (t) => t.id }),
+    db.select().from(prices).orderBy(prices.assetId, prices.data, prices.fonte),
+  ]);
+  const before = await read();
+
+  await db.execute(`
+    CREATE FUNCTION fail_price() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'Falha nos preços';
+    END;
+    $$
+  `);
+  try {
+    await db.execute(`
+      CREATE TRIGGER reject_price BEFORE INSERT ON prices
+      FOR EACH ROW EXECUTE FUNCTION fail_price()
+    `);
+    await expect(replaceDemoPortfolio(db, new Date()))
+      .rejects.toMatchObject({ cause: { message: "Falha nos preços" } });
+    expect(await read()).toEqual(before);
+  } finally {
+    await db.execute("DROP TRIGGER IF EXISTS reject_price ON prices");
+    await db.execute("DROP FUNCTION fail_price()");
+  }
+}, 30000);

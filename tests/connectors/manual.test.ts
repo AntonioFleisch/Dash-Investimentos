@@ -182,3 +182,84 @@ it("não distingue IDs inexistentes dos pertencentes à demo", async () => {
   await expect(manual.deleteAccount(db, accountId)).rejects.toThrow(missing);
   await expect(manual.updateAsset(db, assetId, rdb)).rejects.toThrow(missing);
 });
+
+const cannotChangeCurrency = "Exclua antes os lançamentos desta aplicação para mudar a moeda.";
+
+it("protege a moeda após compra em USD, prioriza o erro de classe e permite renomear", async () => {
+  const { id: accountId } = await manual.createAccount(db, account);
+  const usd = { ...stock, moeda: "USD" };
+  const asset = await manual.createAsset(db, usd);
+  await manual.createTransaction(db, transactionInput.parse({
+    data, accountId, assetId: asset.id, tipo: "compra", quantidade: "10", valor: "1000", moeda: "USD",
+  }));
+  const before = await history(accountId);
+  await expect(manual.updateAsset(db, asset.id, stock)).rejects.toThrow(cannotChangeCurrency);
+  await expect(manual.updateAsset(db, asset.id, rdb)).rejects.toThrow(cannotChange);
+  expect(await readAsset(asset.id)).toEqual([asset]);
+  expect(await history(accountId)).toEqual(before);
+  await manual.updateAsset(db, asset.id, { ...usd, nome: "Novo nome" });
+  expect(await readAsset(asset.id)).toEqual([{ ...asset, nome: "Novo nome" }]);
+});
+
+it("permite mudar a moeda sem lançamentos e usa a moeda atual ao criar e editar uma compra", async () => {
+  const { id: accountId } = await manual.createAccount(db, account);
+  const { id: assetId } = await manual.createAsset(db, stock);
+  const input = transactionInput.parse({
+    data, accountId, assetId, tipo: "compra", quantidade: "1", valor: "10", moeda: "BRL",
+  });
+  await manual.updateAsset(db, assetId, { ...stock, moeda: "USD" });
+  expect(await readAsset(assetId)).toMatchObject([{ moeda: "USD" }]);
+  const row = await manual.createTransaction(db, input);
+  expect(await history(accountId)).toMatchObject([{ moeda: "USD" }]);
+  await manual.updateTransaction(db, row.id, { ...input, data: "2026-01-06" });
+  expect(await history(accountId)).toMatchObject([{ moeda: "USD", data: "2026-01-06" }]);
+});
+
+it("mantém a moeda enviada ao criar e editar uma movimentação sem aplicação", async () => {
+  const { id: accountId } = await manual.createAccount(db, account);
+  const input = transactionInput.parse({ data, accountId, tipo: "aporte", valor: "10", moeda: "USD" });
+  const row = await manual.createTransaction(db, input);
+  expect(await history(accountId)).toMatchObject([{ moeda: "USD" }]);
+  await manual.updateTransaction(db, row.id, { ...input, moeda: "EUR" });
+  expect(await history(accountId)).toMatchObject([{ moeda: "EUR" }]);
+});
+
+it("protege a moeda com apenas saldo de outro conector ou apenas preço", async () => {
+  const ids = await createPair();
+  await db.insert(positionSnapshots).values({
+    ...ids, id: randomUUID(), portfolioId: "pessoal", connectorId: "b3_import", data, saldoInformado: "10",
+  });
+  await expect(manual.updateAsset(db, ids.assetId, { ...rdb, moeda: "USD" })).rejects.toThrow(cannotChangeCurrency);
+  const { id } = await manual.createAsset(db, stock);
+  await db.insert(prices).values({ assetId: id, data, valor: "1", moeda: "BRL", fonte: "teste" });
+  await expect(manual.updateAsset(db, id, { ...stock, moeda: "USD" })).rejects.toThrow(cannotChangeCurrency);
+});
+
+it("desfaz a saída se a segunda perna falhar ao editar a transferência", async () => {
+  const fromAccountId = (await manual.createAccount(db, account)).id;
+  const toAccountId = (await manual.createAccount(db, account)).id;
+  const input = transferInput.parse({ data, fromAccountId, toAccountId, valor: "10" });
+  const [out] = await manual.createTransfer(db, input);
+  const read = () => db.select().from(transactions).orderBy(transactions.id);
+  const before = await read();
+
+  await db.execute(`
+    CREATE FUNCTION fail_incoming() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'Falha na entrada';
+    END;
+    $$
+  `);
+  try {
+    await db.execute(`
+      CREATE TRIGGER reject_incoming BEFORE UPDATE ON transactions
+      FOR EACH ROW WHEN (NEW.quantidade > 0) EXECUTE FUNCTION fail_incoming()
+    `);
+    await expect(manual.updateTransfer(db, out.id, { ...input, valor: "20" }))
+      .rejects.toMatchObject({ cause: { message: "Falha na entrada" } });
+    expect(await read()).toEqual(before);
+  } finally {
+    await db.execute("DROP TRIGGER IF EXISTS reject_incoming ON transactions");
+    await db.execute("DROP FUNCTION fail_incoming()");
+  }
+});

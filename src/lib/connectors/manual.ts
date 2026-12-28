@@ -92,8 +92,10 @@ export async function createAsset(db: Db, input: AssetInput) {
 export async function updateAsset(db: Db, id: string, input: AssetInput) {
   return db.transaction(async (tx) => {
     const current = await loadAsset(tx, id, true);
-    if (current.classe !== input.classe && await hasEntries(tx, "assetId", id)) {
-      throw new ManualError("Exclua antes os lançamentos desta aplicação para mudar a classe.");
+    const classChanged = current.classe !== input.classe;
+    if ((classChanged || current.moeda !== input.moeda) && await hasEntries(tx, "assetId", id)) {
+      if (classChanged) throw new ManualError("Exclua antes os lançamentos desta aplicação para mudar a classe.");
+      throw new ManualError("Exclua antes os lançamentos desta aplicação para mudar a moeda.");
     }
     const [row] = await tx.update(assets).set(input).where(personal(assets, id)).returning();
     return row!;
@@ -136,7 +138,8 @@ async function saveMovement(db: Db, input: TransactionInput, previous?: Transact
   const sign = MOVEMENT_RULES[input.tipo].sinalQuantidade;
   const negative = sign === "negativo" || (sign === "diferente_de_zero" && direcao === "saida");
   const row = movement({
-    ...fields, quantidade: negative && quantidade ? "-" + quantidade : quantidade, transferRef: null,
+    ...fields, moeda: asset?.moeda ?? fields.moeda,
+    quantidade: negative && quantidade ? "-" + quantidade : quantidade, transferRef: null,
   }, asset, previous);
   if (previous) await db.update(transactions).set(row).where(personal(transactions, previous.id));
   else await db.insert(transactions).values(row);
