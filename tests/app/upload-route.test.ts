@@ -93,11 +93,10 @@ it("aceita 4 MB, guarda apenas metadados e não grava em disco nem cria posiçõ
   ];
   syncBuiltinESMExports();
   onTestFinished(syncBuiltinESMExports); // Depois de restoreAllMocks no afterEach.
-  await check(await POST(req), 200,
-    "Recebido, mas a importação ainda não está implementada. Nenhum dado foi gravado.", "nao_implementado");
+  await check(await POST(req), 400, "Não foi possível ler o arquivo. Baixe o extrato de novo, em Excel.");
   for (const write of writes) expect(write.mock.calls.length).toBe(0);
   expect((await listSyncRuns(db, "pessoal", 1))[0]).toMatchObject({
-    connectorId: "b3_import", resultado: "nao_implementado", registrosProcessados: 0,
+    connectorId: "b3_import", resultado: "erro", registrosProcessados: 0,
     arquivoNome: "limite.xlsx", arquivoTamanho: B3_MAX_BYTES, arquivoHash: createHash("sha256").update(bytes).digest("hex"),
   });
   expect(await db.select().from(transactions)).toEqual([]);
@@ -107,7 +106,7 @@ it("aceita 4 MB, guarda apenas metadados e não grava em disco nem cria posiçõ
 it("com cookie, protege SQL, valores e nome do arquivo na resposta e nos logs", async () => {
   const logs = (["error", "warn", "log", "info", "debug"] as const).map((key) => vi.spyOn(console, key).mockImplementation(() => {}));
   const file = new File(["valor-7812"], "sigilo-9123.xlsx");
-  expect((await POST(request(file))).status).toBe(200);
+  await check(await POST(request(file)), 400, "Não foi possível ler o arquivo. Baixe o extrato de novo, em Excel.");
   vi.spyOn(db, "update").mockImplementationOnce(() => { throw new Error("UPDATE sync_runs SET arquivo_nome = 'sigilo-9123.xlsx'"); });
   await check(await POST(request(file)), 500, GENERIC_ERROR);
   expect(get).toHaveBeenCalledWith("carteira");
