@@ -79,11 +79,11 @@ A 002d e a 002e só são mescladas depois da 002b e da 002c. Sem elas, a tela di
 ### 002d, B3
 Falta um arquivo de Posição e um de Movimentação, exportados pelo usuário e guardados fora do projeto. Pontos a resolver com eles na mão:
 - planilhas, colunas, formatos e tipos de movimentação;
-- se a Posição traz a data de referência. Se não trouxer, o formulário de envio ganha um campo de data, e a 002d passa a esperar a 002c, que é dona do formulário;
+- se a Posição traz a data de referência. Se não trouxer, o formulário de envio, criado na 002c, ganha um campo de data;
 - ativo que some de uma Posição completa: encerrar ou avisar;
 - compras anteriores a 01/11/2019, que não aparecem na Movimentação;
 - transferência de custódia, que o contrato da 002a ainda não aceita;
-- RDB do Nubank dentro do arquivo, que não tem ticker e escapa do aviso de duplicidade;
+- aviso de duplicidade para o que não tem ticker: hoje `persist-batch.ts` compara só o ticker, então um título do Tesouro ou um RDB do Nubank lançado à mão e também importado conta em dobro sem aviso. No Tesouro, comparar título e vencimento;
 - identificação de cada linha: hash do conteúdo normalizado mais o número de ordem entre linhas idênticas do mesmo dia;
 - leitor de .xlsx que dê o texto original das células, com limite de tamanho descompactado.
 

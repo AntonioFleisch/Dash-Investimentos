@@ -35,7 +35,7 @@ Corrigir três defeitos achados na revisão final da spec 001: troca de moeda de
 - Nos demais casos continua `sem_avaliacao`: quantidade diferente de zero, só movimentações sem quantidade (ex.: provento) ou só saldo informado.
 
 ### create.ts
-- `createDb` valida a URL antes de criar o `Pool`: começa com `postgres://` ou `postgresql://` e passa em `URL.canParse`. Senão, lança `new Error("DATABASE_URL inválida")`, sem o valor e sem `cause`. Fica em `createDb`, e não em `getDb`, para valer também no seed.
+- `createDb` valida a URL antes de criar o `Pool`: começa com `postgres://` ou `postgresql://`, passa em `URL.canParse` e é aceita por `parseIntoClientConfig`, de `@neondatabase/serverless`. O driver recusa URLs que `URL.canParse` aceita, e o erro dele pode conter a senha. Se algo falhar, lança `new Error("DATABASE_URL inválida")`, sem o valor e sem `cause`. Fica em `createDb`, e não em `getDb`, para valer também no seed.
 
 ## Fora de escopo
 - Mudar `averageCost`, schema ou migrations.

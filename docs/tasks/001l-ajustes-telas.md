@@ -33,7 +33,7 @@ O layout não é renderizado de novo ao navegar, mas cada página lê o cookie. 
 // src/components/portfolio-sync.tsx ("use client"), renderizado no layout com a carteira lida do cookie
 export function PortfolioSync({ portfolio }: { portfolio: string }): null
 ```
-- Num `useEffect` com `[portfolio, router]`: abrir `new BroadcastChannel("carteira")`; ao receber uma carteira diferente da própria, `router.refresh()`; depois de registrar o ouvinte, enviar a própria carteira; fechar o canal na limpeza.
+- Num `useEffect` com `[portfolio, pending, router]`, em que `pending` vem de `useTransition`: abrir `new BroadcastChannel("carteira")`; ao receber uma carteira diferente da própria, `router.refresh()` dentro da transição; depois de registrar o ouvinte, enviar a própria carteira se não houver atualização em andamento; fechar o canal na limpeza. Assim, a aba anuncia a carteira também ao fim de cada atualização: sem isso, uma troca feita durante a atualização de outra aba podia se perder.
 - Limite aceito: um formulário de Lançamentos aberto em outra aba perde o que foi digitado quando a carteira muda para Demo. O salvamento já seria recusado.
 
 ### 2. Valor desatualizado na Visão geral
