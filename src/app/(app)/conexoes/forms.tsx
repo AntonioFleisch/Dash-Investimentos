@@ -51,11 +51,20 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
 
   return (
     <form onSubmit={submit} className="space-y-2">
-      <label htmlFor="arquivo" className="text-xs font-medium">Extrato B3 (.xlsx, até 4 MB)</label>
+      <label htmlFor="arquivo" className="block text-xs font-medium">Extrato B3 (.xlsx, até 4 MB)</label>
+      <input id="arquivo" name="arquivo" type="file" accept={B3_ACCEPTED_EXTENSION} required
+        disabled={disabled || pending || !ready} onChange={() => setResult(null)}
+        className="control block w-full min-w-0 truncate file:mr-2 file:font-semibold disabled:opacity-50" />
+      <label htmlFor="dataPosicao" className="block text-xs font-medium">
+        Data da posição (só para o extrato de Posição)
+      </label>
+      <p id="ajudaDataPosicao" className="text-xs text-muted-foreground">
+        Use a data escolhida no filtro do site da B3. O arquivo não a informa.
+      </p>
       <div className="flex flex-wrap items-center gap-2">
-        <input id="arquivo" name="arquivo" type="file" accept={B3_ACCEPTED_EXTENSION} required
+        <input id="dataPosicao" name="dataPosicao" type="date" aria-describedby="ajudaDataPosicao"
           disabled={disabled || pending || !ready} onChange={() => setResult(null)}
-          className="control min-w-0 flex-1 basis-56 truncate file:mr-2 file:font-semibold disabled:opacity-50" />
+          className="control min-w-0 flex-1 basis-44 disabled:opacity-50 dark:scheme-dark" />
         <Button type="submit" disabled={disabled || pending || !ready}>
           <Upload aria-hidden />{pending ? "Enviando…" : "Enviar arquivo"}
         </Button>

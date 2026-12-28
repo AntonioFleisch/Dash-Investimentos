@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { GENERIC_ERROR, runOperation } from "@/lib/action-result";
 import { requireSession } from "@/lib/auth/session";
 import { B3_MAX_BYTES } from "@/lib/connectors/limits";
@@ -18,13 +19,17 @@ export async function POST(request: Request) {
   if (portfolioId === "demo") return reply(400, "Disponível na carteira pessoal.");
 
   const operation = await runOperation(async () => {
-    const file = (await request.formData()).get("arquivo");
+    const form = await request.formData();
+    const file = form.get("arquivo");
     if (!(file instanceof File) || !file.size) return reply(400, "Escolha um arquivo .xlsx.");
     if (file.size > B3_MAX_BYTES) return reply(413, "O arquivo excede o limite de 4 MB.");
 
+    const date = z.union([z.literal(""), z.iso.date()]).safeParse(form.get("dataPosicao") ?? "");
+    if (!date.success) return reply(400, "Data da posição inválida.");
+
     const bytes = new Uint8Array(await file.arrayBuffer());
     const { result, gravacao } = await runConnector({ db: getDb(), portfolioId, now: new Date() }, "b3_import", {
-      file: { nome: file.name, tamanho: file.size, bytes },
+      file: { nome: file.name, tamanho: file.size, bytes, dataPosicao: date.data || undefined },
     });
     if (gravacao) return reply(200, describeImport(gravacao, result.avisos.length), "sucesso");
     if (result.resultado === "erro") return reply(400, result.erros[0] ?? GENERIC_ERROR);

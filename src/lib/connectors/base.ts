@@ -1,7 +1,7 @@
 import type { Db } from "@/lib/db/create";
 import type { NewAsset } from "@/lib/db/schema";
 import type {
-  ConnectorId, InstitutionId, PortfolioId, Price, PriceSource, Snapshot, TipoMovimentacao, Transaction,
+  ConnectorId, InstitutionId, IsoDate, PortfolioId, Price, PriceSource, Snapshot, TipoMovimentacao, Transaction,
 } from "@/lib/domain/types";
 
 export type Capacidade = "nao_implementado" | "nao_configurado" | "disponivel";
@@ -51,7 +51,7 @@ export interface ConnectorResult {
 }
 
 export interface ConnectorContext { db: Db; portfolioId: PortfolioId; now: Date }
-export interface UploadedFile { nome: string; tamanho: number; bytes: Uint8Array }
+export interface UploadedFile { nome: string; tamanho: number; bytes: Uint8Array; dataPosicao?: IsoDate }
 export interface Connector {
   id: ConnectorId;
   nome: string;

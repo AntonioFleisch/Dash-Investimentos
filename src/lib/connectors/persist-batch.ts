@@ -8,6 +8,7 @@ import { validateClassification } from "@/lib/domain/classification";
 import { transactionHash } from "@/lib/domain/identity";
 import { MOVEMENT_RULES, validateTransaction } from "@/lib/domain/movements";
 import type { ConnectorId, PortfolioId } from "@/lib/domain/types";
+import { treasuryKey } from "@/lib/market/tesouro";
 import type { ImportBatch } from "./base";
 
 export interface BatchResult {
@@ -82,19 +83,40 @@ function normalizeTicker(ticker?: string | null) {
   return ticker?.trim().toUpperCase() ?? "";
 }
 
-async function repeatedTickers(tx: Db, origin: Origin, lote: ImportBatch) {
+function normalizeTitle(name: string) {
+  return name.normalize("NFD").replace(/\p{M}|\s/gu, "").toUpperCase();
+}
+
+async function repeatedAssets(tx: Db, origin: Origin, lote: ImportBatch) {
   const tickers = new Set(lote.ativos.map((a) => normalizeTicker(a.ticker)).filter(Boolean));
-  if (!tickers.size) return [];
-  const others = await tx.select({ ticker: assets.ticker }).from(assets).where(and(
+  const bonds = lote.ativos.filter((a) => a.classe === "tesouro");
+  if (!tickers.size && !bonds.length) return [];
+  const others = await tx.select({
+    ticker: assets.ticker, classe: assets.classe, nome: assets.nome, vencimento: assets.vencimento,
+  }).from(assets).where(and(
     eq(assets.portfolioId, origin.portfolioId), ne(assets.connectorId, origin.connectorId),
-    isNotNull(assets.ticker),
+    or(isNotNull(assets.ticker), eq(assets.classe, "tesouro")),
     or(
       exists(tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.assetId, assets.id))),
       exists(tx.select({ id: positionSnapshots.id }).from(positionSnapshots).where(eq(positionSnapshots.assetId, assets.id))),
     ),
   ));
   const used = new Set(others.map((a) => normalizeTicker(a.ticker)));
-  return [...tickers].filter((ticker) => used.has(ticker));
+  const repeated = new Set([...tickers].filter((ticker) => used.has(ticker)));
+  const titles = new Set<string>();
+  const keys = new Set<string>();
+  for (const other of others) {
+    if (other.classe !== "tesouro") continue;
+    titles.add(normalizeTitle(other.nome));
+    if (other.vencimento) keys.add(treasuryKey(other.nome, other.vencimento));
+  }
+  for (const bond of bonds) {
+    if (titles.has(normalizeTitle(bond.nome)) ||
+        (bond.vencimento && keys.has(treasuryKey(bond.nome, bond.vencimento)))) {
+      repeated.add(bond.nome);
+    }
+  }
+  return [...repeated];
 }
 
 export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): Promise<BatchResult> {
@@ -107,13 +129,19 @@ export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): P
       ...row, portfolioId, connectorId, sourceId: chave,
     }))).onConflictDoNothing({ target: [accounts.portfolioId, accounts.connectorId, accounts.sourceId] });
   }
+  const unclassified = and(eq(assets.classe, "outros"), eq(assets.natureza, "nao_classificado"));
   for (const block of chunks(lote.ativos)) {
     await tx.insert(assets).values(block.map(({ chave, ...row }) => ({
       ...row, id: randomUUID(), portfolioId, connectorId, sourceId: chave,
     }))).onConflictDoUpdate({
       target: [assets.portfolioId, assets.connectorId, assets.sourceId],
-      setWhere: eq(assets.classe, sql`excluded.classe`),
+      setWhere: or(eq(assets.classe, sql`excluded.classe`), unclassified),
       set: {
+        classe: sql`excluded.classe`,
+        natureza: sql`case when ${unclassified} then excluded.natureza else ${assets.natureza} end`,
+        exposicao: sql`case when excluded.exposicao <> 'desconhecida'
+          and (${unclassified} or ${assets.exposicao} = 'desconhecida')
+          then excluded.exposicao else ${assets.exposicao} end`,
         ticker: sql`coalesce(${assets.ticker}, excluded.ticker)`,
         mercado: sql`coalesce(${assets.mercado}, excluded.mercado)`,
         isin: sql`coalesce(${assets.isin}, excluded.isin)`,
@@ -151,7 +179,7 @@ export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): P
   await savePrices(tx, lote.precos.map(({ ativo, ...row }) => ({ ...row, assetId: assetIds.get(ativo)! })));
   return {
     novas, existentes: lote.transacoes.length - novas, posicoes: lote.posicoes.length,
-    precos: lote.precos.length, repetidos: await repeatedTickers(tx, origin, lote),
+    precos: lote.precos.length, repetidos: await repeatedAssets(tx, origin, lote),
   };
 }
 
