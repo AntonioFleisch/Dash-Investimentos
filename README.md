@@ -66,7 +66,7 @@ Em `.env.local`, preencha `DATABASE_URL` com a URL **com pooler da dev**,
 Se `APP_PASSWORD` ou `SESSION_SECRET` faltar ou tiver menos caracteres que o
 mínimo, o app indica a variável no terminal e encerra durante a inicialização.
 
-Deixe `MB_API_KEY` e `MB_API_SECRET` vazias. O app funciona sem elas.
+Você pode deixar `MB_API_KEY`, `MB_API_SECRET` e `BRAPI_TOKEN` vazias. O app funciona sem elas.
 Defina `DATABASE_ENV=development` somente nesse arquivo e apenas com a branch
 `dev`. Nunca versione o arquivo nem compartilhe a saída do gerador.
 
@@ -126,6 +126,10 @@ configure a URL com pooler da `main` em **Production** e a da `dev` em
 cada ambiente, incluindo o local. Mantenha os nomes `DATABASE_URL`,
 `APP_PASSWORD` e `SESSION_SECRET`. Nunca use o prefixo `NEXT_PUBLIC_`
 para essas variáveis. Não defina `DATABASE_ENV` na Vercel.
+
+A chave `BRAPI_TOKEN` é opcional. Crie uma chave gratuita em [brapi.dev](https://brapi.dev)
+para atualizar os preços de ações, FIIs, ETFs e BDRs. A brapi recebe os tickers
+consultados, mas não as quantidades.
 
 ## 8. Migrar produção antes do merge
 

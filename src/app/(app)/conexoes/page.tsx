@@ -13,6 +13,9 @@ import { formatDateTime } from "@/lib/domain/format";
 import type { ConnectorId } from "@/lib/domain/types";
 import { getSelectedPortfolio } from "@/lib/portfolio-selection";
 import { DeleteDemoForm, SyncForm, UploadForm } from "./forms";
+import { PricePanel } from "./price-panel";
+
+export const maxDuration = 60;
 
 const capacities = {
   disponivel: "Disponível", nao_implementado: "Não implementado", nao_configurado: "Não configurado",
@@ -38,6 +41,16 @@ function Status({ status }: { status: ConnectorStatus }) {
           <dd className="font-medium">{value}</dd>
         </div>
       ))}
+      {!!ultimaTentativa?.avisos.length && (
+        <div className="col-span-full min-w-0">
+          <dt className="text-muted-foreground">Avisos da última execução</dt>
+          <dd>
+            <ul className="list-disc pl-5 wrap-anywhere">
+              {ultimaTentativa.avisos.map((warning, index) => <li key={index}>{warning}</li>)}
+            </ul>
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -81,6 +94,7 @@ export default async function Connections() {
   return (
     <>
       <h1>Conexões</h1>
+      <PricePanel portfolio={portfolio} />
       {connectors.map(({ connector, capabilities, status }) => {
         const { id, nome } = connector;
         const { capacidade, instituicoes, descricao } = capabilities;
