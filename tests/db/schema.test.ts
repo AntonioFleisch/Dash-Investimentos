@@ -45,7 +45,7 @@ function rejected(query: PromiseLike<unknown>, code: string, constraint?: string
 it("aplica as migrations e cria os dados de referência", async () => {
   const ids = (rows: { id: string }[]) => rows.map((r) => r.id).sort();
   expect(ids(await db.select().from(portfolios))).toEqual(["demo", "pessoal"]);
-  expect(ids(await db.select().from(connectors))).toEqual(["b3_import", "demo", "manual", "mercado_bitcoin"]);
+  expect(ids(await db.select().from(connectors))).toEqual(["b3_import", "demo", "manual", "mercado_bitcoin", "pluggy"]);
   expect(Object.keys(getTableColumns(connectors))).toEqual(["id", "tipo"]);
   const rows = await db.select().from(institutions);
   expect(ids(rows)).toEqual(["mercado_bitcoin", "nubank", "rico", "tesouro_direto"]);

@@ -229,3 +229,15 @@ it("não exibe RDB sem movimentação na véspera do primeiro saldo", () => {
   expect(valuePortfolio(ds, day)).toMatchObject({ posicoes: [], parcial: false });
   expect(valuePortfolio(ds, tomorrow).posicoes).toMatchObject([{ assetId: rdb.id, valor: "100" }]);
 });
+
+it.each([rdb, bond])("encerra $classe com saldo zero, salvo quantidade positiva ou movimento posterior", (asset) => {
+  const balance = { ...snapshot, assetId: asset.id, saldoInformado: "0.0000000000" };
+  const movement = { ...deposit, assetId: asset.id };
+  expect(valuePortfolio(dataset([movement], [balance]), day).posicoes).toEqual([]);
+  expect(valuePortfolio(dataset([], [{ ...balance, quantidade: "0.01" }]), day).posicoes)
+    .toMatchObject([{ assetId: asset.id, quantidade: "0.01" }]);
+  const later = { ...movement, data: tomorrow };
+  expect(valuePortfolio(dataset([later], [balance]), tomorrow).posicoes).toMatchObject([{
+    assetId: asset.id, valor: "0", alertas: [{ tipo: "movimentacao_apos_saldo", data: tomorrow }],
+  }]);
+});

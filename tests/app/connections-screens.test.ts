@@ -49,3 +49,20 @@ it("envia o arquivo da B3 com redirect manual", () => {
   const options = source.match(/fetch\(\s*["']\/conexoes\/b3\/upload["']\s*,\s*\{([^}]*)\}/)?.[1];
   expect(options).toMatch(/\bredirect\s*:\s*["']manual["']/);
 });
+
+it.each([false, true])("mostra o cartão e a ação do Nubank com configuração %s", async (configured) => {
+  vi.stubEnv("PLUGGY_CLIENT_ID", "teste");
+  vi.stubEnv("PLUGGY_CLIENT_SECRET", configured ? "ficticio" : "  ");
+  vi.stubEnv("PLUGGY_ITEM_ID", "conexao-ficticia");
+  try {
+    const card = await connectorBlock("Nubank (Open Finance)");
+    expect(card).toContain(configured ? ">Disponível<" : ">Não configurado<");
+    expect(card).toContain(configured ? "eles contariam em dobro." : "Faltam as chaves da Pluggy no servidor");
+    expect(card).toContain('name="connectorId" value="pluggy"');
+    expect(card).toContain("Sincronizar");
+    if (!configured) expect(card).toMatch(/<button\b[^>]* disabled=""/);
+    expect(card).not.toContain("conexao-ficticia");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

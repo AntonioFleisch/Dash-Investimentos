@@ -110,9 +110,15 @@ function valueFixedIncome(
   p.quantidade = treasury
     ? heldQuantity(history, snapshots, p.accountId, assetId, refDate)
     : snapshot?.quantidade ?? null;
+  const zeroBalance = snapshot?.saldoInformado != null && dec(snapshot.saldoInformado).isZero();
+  if (zeroBalance && (!lastMovement || lastMovement <= snapshot.data) &&
+      (p.quantidade === null || !dec(p.quantidade).gt("0"))) {
+    p.status = "zerada";
+    return;
+  }
   if (treasury && p.quantidade !== null) {
     const quantity = dec(p.quantidade);
-    if (quantity.isZero() && (!snapshot || !lastMovement || snapshot.data <= lastMovement)) {
+    if (!zeroBalance && quantity.isZero() && (!snapshot || !lastMovement || snapshot.data <= lastMovement)) {
       p.status = "zerada";
       return;
     }
