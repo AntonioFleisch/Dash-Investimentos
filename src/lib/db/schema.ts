@@ -56,7 +56,11 @@ export const accounts = pgTable("accounts", {
   connectorId: connectorId(),
   custodiante: text("custodiante"),
   descricao: text("descricao").notNull(),
-}, (t) => [unique().on(t.portfolioId, t.id)]);
+  sourceId: text("source_id"),
+}, (t) => [
+  unique().on(t.portfolioId, t.id),
+  unique().on(t.portfolioId, t.connectorId, t.sourceId),
+]);
 
 export const syncRuns = pgTable("sync_runs", {
   id: uuid("id").primaryKey(),
@@ -67,6 +71,7 @@ export const syncRuns = pgTable("sync_runs", {
   resultado: syncResultado("resultado").notNull(),
   registrosProcessados: integer("registros_processados"),
   erro: text("erro"),
+  avisos: text("avisos").array().notNull().default([]),
   arquivoHash: text("arquivo_hash"),
   arquivoNome: text("arquivo_nome"),
   arquivoTamanho: integer("arquivo_tamanho"),
@@ -93,6 +98,7 @@ export const assets = pgTable("assets", {
   sourceId: text("source_id"),
 }, (t) => [
   unique().on(t.portfolioId, t.id),
+  unique().on(t.portfolioId, t.connectorId, t.sourceId),
   check("assets_indexador_rf", sql`${t.natureza} = 'renda_fixa' OR ${t.indexador} IS NULL`),
 ]);
 

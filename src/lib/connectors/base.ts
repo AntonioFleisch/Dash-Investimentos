@@ -1,6 +1,7 @@
 import type { Db } from "@/lib/db/create";
+import type { NewAsset } from "@/lib/db/schema";
 import type {
-  ConnectorId, InstitutionId, PortfolioId, Snapshot, Transaction,
+  ConnectorId, InstitutionId, PortfolioId, Price, PriceSource, Snapshot, TipoMovimentacao, Transaction,
 } from "@/lib/domain/types";
 
 export type Capacidade = "nao_implementado" | "nao_configurado" | "disponivel";
@@ -14,15 +15,36 @@ export interface ConnectorCapabilities {
   descricao: string;
 }
 
-export interface NormalizedTransaction extends Omit<Transaction, "id" | "connectorId"> {
-  sourceRef: string;
+export interface ImportedAccount {
+  chave: string;
+  institutionId: InstitutionId;
+  custodiante: string | null;
+  descricao: string;
 }
-export type ObservedPosition = Omit<Snapshot, "id" | "connectorId">;
+export type ImportedAsset = { chave: string } &
+  Omit<NewAsset, "id" | "portfolioId" | "connectorId" | "sourceId">;
+export type ImportedTransaction = {
+  conta: string;
+  ativo: string | null;
+  sourceRef: string;
+  tipo: Exclude<TipoMovimentacao, "transferencia">;
+} & Pick<Transaction, "data" | "quantidade" | "precoUnitario" | "valor" | "taxas" | "moeda">;
+export type ImportedPosition = { conta: string; ativo: string } &
+  Pick<Snapshot, "data" | "quantidade" | "saldoInformado">;
+export type ImportedPrice = { ativo: string; fonte: PriceSource } &
+  Pick<Price, "data" | "valor" | "moeda">;
+
+export interface ImportBatch {
+  contas: ImportedAccount[];
+  ativos: ImportedAsset[];
+  transacoes: ImportedTransaction[];
+  posicoes: ImportedPosition[];
+  precos: ImportedPrice[];
+}
+
 export interface ConnectorResult {
   resultado: Exclude<SyncResultado, "em_processamento">;
-  transacoes: NormalizedTransaction[];
-  posicoes: ObservedPosition[];
-  referenciasOrigem: string[];
+  lote: ImportBatch;
   avisos: string[];
   erros: string[];
   metadados: Record<string, string>;
@@ -42,7 +64,7 @@ export interface Connector {
 export function emptyResult(error?: string): ConnectorResult {
   return {
     resultado: error ? "erro" : "nao_implementado",
-    transacoes: [], posicoes: [], referenciasOrigem: [], avisos: [],
-    erros: error ? [error] : [], metadados: {},
+    lote: { contas: [], ativos: [], transacoes: [], posicoes: [], precos: [] },
+    avisos: [], erros: error ? [error] : [], metadados: {},
   };
 }

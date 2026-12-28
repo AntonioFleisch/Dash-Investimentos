@@ -1,8 +1,8 @@
 import "server-only";
 import type { ConnectorId } from "@/lib/domain/types";
 import type { Connector } from "./base";
-import { importFile } from "./b3-import";
-import { sync, validateConfig } from "./mercado-bitcoin";
+import * as b3 from "./b3-import";
+import * as mb from "./mercado-bitcoin";
 
 const institutions = ["rico", "tesouro_direto", "nubank", "mercado_bitcoin"];
 
@@ -26,20 +26,14 @@ export const CONNECTORS: Readonly<Record<ConnectorId, Connector>> = {
   b3_import: {
     id: "b3_import", nome: "Importação de arquivos B3",
     validateConfig: () => ({ ok: true }),
-    getCapabilities: () => ({
-      capacidade: "nao_implementado", sincronizar: false, importarArquivo: true, lancamentoManual: false,
-      instituicoes: ["rico", "tesouro_direto"], descricao: "O arquivo é validado, mas a importação ainda não está implementada.",
-    }),
-    importFile,
+    getCapabilities: b3.getCapabilities,
+    importFile: b3.importFile,
   },
   mercado_bitcoin: {
     id: "mercado_bitcoin", nome: "Mercado Bitcoin",
-    validateConfig,
-    getCapabilities: () => ({
-      capacidade: "nao_implementado", sincronizar: true, importarArquivo: false, lancamentoManual: false,
-      instituicoes: ["mercado_bitcoin"], descricao: "A sincronização ainda não está implementada. Nenhuma consulta será enviada.",
-    }),
-    sync,
+    validateConfig: mb.validateConfig,
+    getCapabilities: mb.getCapabilities,
+    sync: mb.sync,
   },
 };
 
