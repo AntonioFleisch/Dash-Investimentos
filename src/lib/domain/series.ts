@@ -12,7 +12,10 @@ export function assessedPatrimony({ posicoes, patrimonio }: PortfolioValuation) 
 
 export function patrimonyPoint(ds: PortfolioDataset, data: IsoDate) {
   const valuation = valuePortfolio(ds, data);
-  return { data, patrimonio: assessedPatrimony(valuation), parcial: valuation.parcial };
+  return {
+    data, patrimonio: assessedPatrimony(valuation), parcial: valuation.parcial,
+    estimado: valuation.posicoes.some((p) => p.estimada),
+  };
 }
 
 // Mantém as marcas do eixo em decimal até o desenho do gráfico.

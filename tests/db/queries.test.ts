@@ -150,3 +150,20 @@ it("getPortfolioDataset devolve as três taxas do Tesouro como strings decimais"
     taxaCompra: "7.100000", taxaVenda: "7.220000",
   });
 });
+
+it("getPortfolioDataset devolve a marca de saldo estimado", async () => {
+  vi.mocked(requireSession).mockResolvedValue({ expiresAt: new Date() });
+  const { positionSnapshots } = await import("@/lib/db/schema");
+  const account = await createAccount(db, accountInput.parse({ institutionId: "nubank", descricao: "Conta" }));
+  const asset = await createAsset(db, assetInput.parse({
+    nome: "RDB", classe: "rdb", natureza: "renda_fixa", exposicao: "nacional", indexador: "cdi",
+  }));
+  const data = "2025-01-31";
+  await db.insert(positionSnapshots).values({
+    id: crypto.randomUUID(), portfolioId: "pessoal", accountId: account.id, assetId: asset.id,
+    connectorId: "manual", data, saldoInformado: "100", estimado: true,
+  });
+
+  const ds = await queries.getPortfolioDataset(db, "pessoal", data);
+  expect(ds.snapshots.find((s) => s.assetId === asset.id)?.estimado).toBe(true);
+});

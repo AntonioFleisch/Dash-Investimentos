@@ -51,7 +51,7 @@ it("deixa uma lacuna quando nenhuma posição tem avaliação, inclusive nas dua
 it("mantém zero confirmado depois de um resgate que encerra a posição", () => {
   const end = "2026-01-02";
   const ds = dataset([deposit, { ...deposit, id: "withdraw", data: end, tipo: "resgate" }]);
-  expect(patrimonyPoint(ds, end)).toEqual({ data: end, patrimonio: "0", parcial: false });
+  expect(patrimonyPoint(ds, end)).toEqual({ data: end, patrimonio: "0", parcial: false, estimado: false });
   expect(variationBetween(ds, day, end)).toMatchObject({ diferenca: "-100", percentual: "-100" });
 });
 
@@ -79,4 +79,18 @@ it("conta movimentação sem ativo e exclui saldos desconsiderados da série e d
   expect(variationBetween(ds, day, end)).toEqual({
     diferenca: "20", percentual: "20", parcialInicio: false, parcialFim: false,
   });
+});
+
+it("marca o ponto se alguma posição considerada tem saldo estimado", () => {
+  const ds = dataset([deposit], [snapshot]);
+  expect(patrimonyPoint(ds, day)).toMatchObject({ patrimonio: "200", estimado: false });
+
+  ds.snapshots = [{ ...snapshot, estimado: true }];
+  expect(patrimonyPoint(ds, day)).toMatchObject({ patrimonio: "200", estimado: true });
+});
+
+it("ignora o saldo estimado da posição desconsiderada ao marcar o ponto", () => {
+  const ds = dataset([deposit], [{ ...snapshot, estimado: true }]);
+  ds.assets = ds.assets.map((a) => ({ ...a, desconsiderado: a.id === snapshot.assetId }));
+  expect(patrimonyPoint(ds, day)).toMatchObject({ patrimonio: "100", estimado: false });
 });

@@ -298,3 +298,31 @@ it("deixa a posição desconsiderada encerrada fora das duas listas", () => {
   ds.assets = [{ ...rdb, desconsiderado: true }];
   expect(valuePortfolio(ds, day)).toMatchObject({ posicoes: [], desconsideradas: [] });
 });
+
+it("marca o RDB pelo saldo estimado até a data de um saldo lido mais recente", () => {
+  const ds = dataset([], [
+    { ...snapshot, id: "lido", data: tomorrow, saldoInformado: "104", estimado: false },
+    { ...snapshot, estimado: true },
+  ]);
+  expect(valuePortfolio(ds, day).posicoes).toMatchObject([{ valor: "100", estimada: true }]);
+
+  const [position] = valuePortfolio(ds, tomorrow).posicoes;
+  expect(position).toMatchObject({ valor: "104", dataValor: tomorrow });
+  expect(position).not.toHaveProperty("estimada");
+});
+
+it("não marca o Tesouro avaliado pelo preço mesmo com saldo estimado na mesma data", () => {
+  const ds = dataset([], [{ ...snapshot, assetId: bond.id, quantidade: "2", estimado: true }]);
+  ds.prices = [{ ...price, assetId: bond.id, fonte: "tesouro" }];
+  const [position] = valuePortfolio(ds, day).posicoes;
+  expect(position).toMatchObject({ valor: "20", fonte: "tesouro" });
+  expect(position).not.toHaveProperty("estimada");
+});
+
+it("não marca uma posição sem valor em reais mesmo com saldo estimado", () => {
+  const ds = dataset([], [{ ...snapshot, estimado: true }]);
+  ds.assets = [{ ...rdb, moeda: "USD" }];
+  const [position] = valuePortfolio(ds, day).posicoes;
+  expect(position).toMatchObject({ valor: null, status: "nao_avaliada_brl" });
+  expect(position).not.toHaveProperty("estimada");
+});
