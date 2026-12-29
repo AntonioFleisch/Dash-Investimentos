@@ -52,7 +52,7 @@
   --border: #dce3e6;
   --ring: #09796b;
   --series: #0b8073;
-  --partial: #1a4f9c;
+  --partial: #c36519;
 }
 
 .dark {
@@ -69,7 +69,7 @@
   --border: #30424c;
   --ring: #7bdac7;
   --series: #65d1bd;
-  --partial: #3b82d6;
+  --partial: #ffbd75;
 }
 
 @layer base {
