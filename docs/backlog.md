@@ -32,6 +32,8 @@ A importação da B3, os RDBs do Nubank e os preços de mercado estão na spec 0
 ## Telas
 - Saldo em conta em outra moeda: mostrar a moeda e o valor original ("USD 1.500,25"). Hoje a linha tem o mesmo nome da de reais e só diz "Sem conversão para BRL". Tratar junto com o câmbio.
 - Carteira com todas as posições encerradas diz "ainda não tem posições", enquanto a Visão geral mostra R$ 0,00. Diferenciar os dois casos.
+- Visão geral com todas as posições desconsideradas e alguma encerrada mostra R$ 0,00 e o link, em vez de "Todas as posições estão desconsideradas.". Tratar junto com o item anterior.
+- Clicar num botão depois que a sessão expira mostra "Não foi possível carregar os dados." em vez de levar ao login. Vale para todos os botões que chamam Server Actions. Nada é gravado.
 
 ## Segurança
 - Rate limiting persistente de login; backup e recuperação do banco; auditoria de alterações; revisão periódica de segredos.
