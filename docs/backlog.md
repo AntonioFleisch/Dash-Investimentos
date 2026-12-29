@@ -10,6 +10,7 @@ A importação da B3, os RDBs do Nubank e os preços de mercado estão na spec 0
 - Corretora de cripto: a do Mercado Bitcoin foi adiada, porque a plataforma vai mudar.
 - Rico pelo Open Finance: a Pluggy também cobre a corretora. Avaliar no lugar dos arquivos da B3.
 - Dinheiro parado na conta do Nubank, que a Pluggy também informa.
+- Caixinha padrão para os depósitos novos do Nubank, se indicar um por um incomodar.
 
 ## Provedores de mercado
 - Preço do passado para ações, FIIs, ETFs e BDRs, sem ajuste por proventos. Até lá, o gráfico depende das Posições de fim de mês importadas.
