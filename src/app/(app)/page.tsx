@@ -46,9 +46,27 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const ds = await getPortfolioDataset(getDb(), portfolio, date);
   const header = <PageHeader title="Visão geral" date={date} />;
   const first = firstDataDate(ds);
-  if (first === null) return <>{header}<EmptyPortfolio portfolio={portfolio} /></>;
-
   const valuation = valuePortfolio(ds, date);
+  const count = valuation.desconsideradas.length;
+  const disregardedLink = count > 0 && (
+    <Link className="block text-sm text-primary hover:underline" href="/carteira">
+      {count} {count === 1 ? "posição desconsiderada" : "posições desconsideradas"}
+    </Link>
+  );
+  if (first === null) {
+    return (
+      <>
+        {header}
+        {count > 0 ? (
+          <section className="panel space-y-2">
+            <p>Todas as posições estão desconsideradas.</p>
+            {disregardedLink}
+          </section>
+        ) : <EmptyPortfolio portfolio={portfolio} />}
+      </>
+    );
+  }
+
   const total = assessedPatrimony(valuation);
   const params = await searchParams;
   const period = periods.find((p) => p === params.periodo) ?? "12M";
@@ -72,6 +90,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <div className="space-y-2">
             <h2 className="text-sm font-medium tracking-normal text-muted-foreground">Patrimônio total</h2>
             <p className="text-3xl font-bold tracking-tight sm:text-4xl">{total === null ? "Sem avaliação" : formatBRL(total)}</p>
+            {disregardedLink}
             <PartialNotice valuation={valuation} />
             {staleDates[0] && (
               <p className="warning">
