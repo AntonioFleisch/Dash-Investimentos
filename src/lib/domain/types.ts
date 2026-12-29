@@ -44,6 +44,8 @@ export interface Asset {
   moeda: string;
   vencimento: IsoDate | null;
   emissor: string | null;
+  taxaContratada?: DecimalString | null;
+  spread?: DecimalString | null;
   desconsiderado?: boolean;
 }
 
@@ -58,6 +60,7 @@ export interface Transaction {
   precoUnitario: DecimalString | null;
   valor: DecimalString | null;
   taxas: DecimalString | null;
+  taxaContratada?: DecimalString | null;
   moeda: string;
   fluxo: Fluxo;
   transferRef: string | null;
@@ -79,6 +82,8 @@ export interface Price {
   valor: DecimalString;
   moeda: string;
   fonte: string;
+  taxaCompra?: DecimalString | null;
+  taxaVenda?: DecimalString | null;
 }
 
 export interface PortfolioDataset {
