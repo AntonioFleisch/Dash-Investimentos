@@ -77,7 +77,7 @@ git worktree add ../Dash/dash-004d task/004d-taxas-tesouro-telas
 
 - **003c:** a migration 0007 e a ordem de aplicação acima.
 - **003d:** a seção "Testes existentes que mudam". Dois casos de `tests/connectors/pluggy.test.ts` (saldo nulo e id inválido) hoje passam pelo motivo errado. Confira também a leitura do valor original da Pluggy, que pode vir com 14 casas decimais.
-- **003d, aviso ao usuário:** a primeira sincronização depois dela apaga os saldos do Nubank lidos antes. O gráfico mostra esses dias como parciais até a 005d calculá-los.
+- **003d, aviso ao usuário:** a primeira sincronização depois dela apaga os saldos do Nubank lidos antes. Até a 005d, o gráfico mostra esses dias como parciais. Ela calcula só os fins de mês, e esses dias passam a repetir o último.
 - **005d:** a conferência com a conexão real, mostrando só contagens, nunca valores.
 
 ## Limites das fontes

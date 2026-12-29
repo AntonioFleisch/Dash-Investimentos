@@ -30,7 +30,7 @@ Sincronizar o Nubank passa a gravar cada depósito com o saldo dele, em vez da s
 
 `PluggyInvestment` ganha `amountOriginal`, opcional: o que resta do valor aplicado depois de resgates parciais. No depósito já resgatado, ele vem zero.
 
-**Ele chega com restos de ponto flutuante, com até 14 casas decimais.** A validação aceita qualquer número de casas, de zero a menos de 1e18. Com a de `balance`, um único depósito assim derrubaria a leitura inteira. Como os outros valores, é lido pelo texto original, sem passar por number.
+**Ele chega com restos de ponto flutuante, com até 14 casas decimais.** A validação aceita qualquer número, e o que estiver fora de zero a 1e18 vale como ausente: depois de resgates parciais, o resto pode ficar um pouco abaixo de zero. Com a validação de `balance`, um único depósito assim derrubaria a leitura inteira. Como os outros valores, é lido pelo texto original, sem passar por number.
 
 ### Conversão
 
@@ -56,7 +56,7 @@ O filtro de aplicações, `assetFor`, `sourceRef` e os avisos não mudam. Muda o
   | `chave` | o `id` da Pluggy |
   | `ativo` | a linha que `assetFor` já monta. Se a leitura veio sem índice e sem taxa, e o depósito é conhecido, a linha gravada: o resgatado pode perder esses dados |
   | `emissao` | o dia de `issueDate` em São Paulo; sem ela, o dia do primeiro `BUY`; senão, nulo |
-  | `aplicado` | a soma dos `BUY`; sem nenhum, `amountOriginal` arredondado a centavos; se ele falta ou é zero, nulo |
+  | `aplicado` | a soma dos `BUY`; sem nenhum, `amountOriginal` arredondado a centavos; se ele falta ou o arredondado é zero, nulo |
   | `caixinhaId` | nulo, fora o caso de "Conexão refeita" |
 
 - **`transacoes`** ganham `deposito`.
@@ -73,7 +73,7 @@ Se o usuário refizer a conexão na Pluggy, todos os ids mudam. Um depósito que
 
 ### Efeito na primeira sincronização
 
-Os saldos do Nubank gravados antes desta task são apagados, porque somavam os depósitos (regra 5 das linhas, na 003c). A 005d calcula os desses dias. Até lá, eles aparecem como parciais no gráfico.
+Os saldos do Nubank gravados antes desta task são apagados, porque somavam os depósitos (regra 5 das linhas, na 003c). Até a 005d, esses dias aparecem como parciais no gráfico. Ela calcula só os fins de mês, e esses dias passam a repetir o último.
 
 ### Testes existentes que mudam
 
@@ -104,7 +104,7 @@ Os saldos do Nubank gravados antes desta task são apagados, porque somavam os d
 
 Com dados fictícios e `fetch` simulado, que devolve texto JSON.
 
-- **nubank-batch**: cada linha da tabela de `depositos`; dois depósitos iguais; conhecido ausente; conexão refeita com uma candidata, com duas na mesma caixinha e com duas em caixinhas diferentes.
+- **nubank-batch**: cada linha da tabela de `depositos`, com `amountOriginal` de resto positivo e negativo perto de zero; dois depósitos iguais; conhecido ausente; conexão refeita com uma candidata, com duas na mesma caixinha e com duas em caixinhas diferentes.
 - **pluggy**, com PGlite e `runConnector`: os seis primeiros critérios. As caixinhas são gravadas direto no banco pelo teste.
 
 ## Paralelismo

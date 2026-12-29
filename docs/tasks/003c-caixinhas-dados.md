@@ -94,7 +94,7 @@ export interface ImportedDeposit {
 
 Lote sem `depositos` grava exatamente como hoje. Com `depositos`:
 
-1. **Validação**, antes de escrever: `chave` única; conta e aplicação do depósito presentes no lote; movimentação só cita depósito que está em `depositos`. A posição pode citar um que só está no banco. A regra de posição única passa a incluir o depósito.
+1. **Validação**, antes de escrever: `chave` única; conta e aplicação do depósito presentes no lote; movimentação só cita depósito que está em `depositos`. A posição pode citar um que só está no banco. Posição sem `deposito` não pode ser de uma conta que tem depósito no lote: a regra 5 das linhas a apagaria. A regra de posição única passa a incluir o depósito.
 2. **Depósito que já existe**: `asset_id` recebe o do lote. `emissao` e `aplicado` só são preenchidos se estavam nulos. `box_id` e `account_id` não mudam, porque a caixinha é escolha do usuário.
 3. **Movimentação que já existe** (mesmo `hash`): só `deposit_id` pode mudar. Ele recebe o depósito do lote se estava nulo ou se aponta para um depósito que está em `depositos`. Nos outros casos fica como está: é a conexão refeita, em que todos os ids mudam. A troca é necessária porque a ordem entre lançamentos idênticos muda de uma leitura para outra.
 4. **Posição com `deposito`** vai para `deposit_balances`, e não para `position_snapshots`. Na mesma data, substitui o saldo e a marca `estimado`.
@@ -118,10 +118,10 @@ As linhas são sempre refeitas a partir de `deposits`, `deposit_balances` e `box
 
 1. **Qual linha.** Depósito sem caixinha fica na aplicação dele (`deposits.asset_id`). Com caixinha, fica em outra aplicação, com `source_id` igual ao da primeira, mais `|`, mais o id da caixinha.
 2. **Linha de caixinha que falta** é criada com os dados da primeira. O nome é o da caixinha, dois-pontos e o da primeira: `Viagem: RDB Nubank 100% do CDI`. O nome acompanha a caixinha quando ela é renomeada.
-3. **Desconsiderar.** A linha criada nasce desconsiderada se todas as outras linhas da mesma caixinha estão. Se a caixinha não tem outra linha, vale a marca da linha sem caixinha. Sem isso, indicar a caixinha devolveria ao patrimônio o que o usuário já tirou.
+3. **Desconsiderar.** A linha criada nasce desconsiderada se todas as outras linhas da mesma caixinha estão. Só contam as que já existiam antes desta chamada, e não as criadas junto. Se não há nenhuma, vale a marca da linha sem caixinha do depósito. Sem isso, indicar a caixinha devolveria ao patrimônio o que o usuário já tirou.
 4. **Movimentações** com depósito ficam ligadas à linha dele.
-5. **Saldos.** Apaga de `position_snapshots` os saldos das contas que têm depósito, só os do mesmo conector da conta, e grava de novo: para cada linha e data, a soma dos saldos dos depósitos. `estimado` é verdadeiro se algum deles for. Se o saldo de algum é nulo, a linha fica sem saldo nessa data.
-6. **Linha sem depósito, mas com movimentação** desse conector, recebe saldo zero na data da última. São lançamentos gravados antes da 003d que saíram dos 12 meses que a Pluggy informa. Sem o zero, todos os meses seguintes ficariam parciais.
+5. **Saldos.** Apaga de `position_snapshots` os saldos das contas que têm depósito, só os do mesmo conector da conta, e grava de novo: para cada linha e data, a soma dos saldos dos depósitos. `estimado` é verdadeiro se algum deles for. Se o saldo de algum é nulo, a linha é gravada nessa data com `quantidade` zero e `saldo_informado` nulo. Assim ela sai sem avaliação, e o mês, como parcial. Sem esse registro, a avaliação repetiria o saldo anterior da linha, sem aviso.
+6. **Movimentação sem depósito** desse conector: a linha dela recebe saldo zero na data da última, se nenhum depósito da linha foi emitido até essa data. Depósito sem emissão conta como emitido antes. São lançamentos gravados antes da 003d que saíram dos 12 meses que a Pluggy informa. Sem o zero, todos os meses seguintes ficariam parciais.
 7. Devolve quantas linhas têm saldo na data mais recente de `deposit_balances`, inclusive zero.
 
 Linha de caixinha que ficou vazia continua em `assets`, sem saldo nem movimentação. Ela não aparece na Carteira e guarda a escolha de desconsiderar.
@@ -139,6 +139,7 @@ Linha de caixinha que ficou vazia continua em `assets`, sem saldo nem movimenta�
 - [ ] Repetir o lote com os depósitos em outra ordem não cria movimentação.
 - [ ] Um lançamento idêntico que entra antes na lista fica com o depósito dele, e o antigo continua com o seu.
 - [ ] Movimentação gravada sem depósito é ligada ao depósito na primeira gravação que o traz.
+- [ ] Um saldo desconhecido numa data deixa o mês parcial, em vez de repetir o anterior.
 - [ ] Um saldo lançado à mão na mesma conta continua no banco.
 - [ ] Nenhum teste existente mudou, fora o `truncate` dos dois arquivos.
 - [ ] Nenhum valor passa por number.
@@ -148,7 +149,7 @@ Linha de caixinha que ficou vazia continua em `assets`, sem saldo nem movimenta�
 
 Com PGlite e dados fictícios.
 
-- **deposit-lines**: os cinco primeiros critérios; as três situações da regra de desconsiderar; nome depois de renomear a caixinha; `estimado` com um só depósito estimado; saldo nulo numa data, com a outra data intacta; linha sem depósito e com movimentação antiga, com `valuePortfolio` sem posição parcial no mês seguinte; saldo lançado à mão.
+- **deposit-lines**: os cinco primeiros critérios; as três situações da regra de desconsiderar e duas linhas criadas juntas, vindas de linhas com marcas diferentes; nome depois de renomear a caixinha; `estimado` com um só depósito estimado; saldo nulo numa data, com `valuePortfolio` parcial nela e a outra data intacta, com e sem saldo anterior; movimentação antiga sem depósito, com `valuePortfolio` completo no mês seguinte, numa linha vazia e numa com depósito mais novo, e sem o zero quando o depósito da linha já existia; saldo lançado à mão.
 - **persist-batch**: `emissao` e `aplicado` preenchidos uma vez só; `box_id` preservado; movimentação de depósito ausente do lote continua nele; saldo da mesma data substituído; cada recusa da validação, sem nada gravado; contagens do resultado.
 
 ## Paralelismo
