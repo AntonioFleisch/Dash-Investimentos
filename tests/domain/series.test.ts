@@ -54,3 +54,29 @@ it("mantém zero confirmado depois de um resgate que encerra a posição", () =>
   expect(patrimonyPoint(ds, end)).toEqual({ data: end, patrimonio: "0", parcial: false });
   expect(variationBetween(ds, day, end)).toMatchObject({ diferenca: "-100", percentual: "-100" });
 });
+
+it("inicia a série no primeiro saldo considerado, ignorando a compra mais antiga", () => {
+  const ds = dataset([{ ...buy, data: "2025-11-01" }], [snapshot]);
+  ds.assets = ds.assets.map((a) => ({ ...a, desconsiderado: a.id === buy.assetId }));
+  expect(firstDataDate(ds)).toBe(day);
+});
+
+it("não encontra data inicial quando todos os saldos e movimentações são de ativos desconsiderados", () => {
+  const ds = dataset([buy], [snapshot]);
+  ds.assets = ds.assets.map((a) => ({ ...a, desconsiderado: true }));
+  expect(firstDataDate(ds)).toBeNull();
+});
+
+it("conta movimentação sem ativo e exclui saldos desconsiderados da série e da variação", () => {
+  const end = "2026-02-01";
+  const ds = dataset([deposit, { ...deposit, id: "extra", data: end, valor: "20" }], [
+    { ...snapshot, data: "2025-11-01" },
+    { ...snapshot, id: "novo", data: end, saldoInformado: "250" },
+  ]);
+  ds.assets = ds.assets.map((a) => ({ ...a, desconsiderado: a.id === snapshot.assetId }));
+  expect(firstDataDate(ds)).toBe(day);
+  expect([day, end].map((date) => patrimonyPoint(ds, date).patrimonio)).toEqual(["100", "120"]);
+  expect(variationBetween(ds, day, end)).toEqual({
+    diferenca: "20", percentual: "20", parcialInicio: false, parcialFim: false,
+  });
+});

@@ -7,7 +7,7 @@ import { createAccount, createAsset, createTransaction } from "@/lib/connectors/
 import { accountInput, assetInput, transactionInput } from "@/lib/connectors/manual-schemas";
 import type { Db } from "@/lib/db/create";
 import * as queries from "@/lib/db/queries";
-import { portfolios, prices, syncRuns, transactions } from "@/lib/db/schema";
+import { assets, portfolios, prices, syncRuns, transactions } from "@/lib/db/schema";
 import { valuePortfolio } from "@/lib/domain/valuation";
 import { createTestDb } from "../helpers/db";
 
@@ -118,3 +118,13 @@ it("restaura a carteira demo inteira se falhar a inserção de preços", async (
     await db.execute("DROP FUNCTION fail_price()");
   }
 }, 30000);
+
+it("getPortfolioDataset devolve a marca de desconsiderado gravada no ativo", async () => {
+  vi.mocked(requireSession).mockResolvedValue({ expiresAt: new Date() });
+  const asset = await createAsset(db, assetInput.parse({
+    nome: "Reserva", classe: "rdb", natureza: "renda_fixa", exposicao: "nacional", indexador: "cdi",
+  }));
+  await db.update(assets).set({ desconsiderado: true }).where(eq(assets.id, asset.id));
+  const ds = await queries.getPortfolioDataset(db, "pessoal", DEMO_ANCHOR_DATE);
+  expect(ds.assets.find((a) => a.id === asset.id)?.desconsiderado).toBe(true);
+});

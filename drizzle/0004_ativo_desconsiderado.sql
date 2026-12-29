@@ -1,0 +1,1 @@
+ALTER TABLE "assets" ADD COLUMN "desconsiderado" boolean DEFAULT false NOT NULL;

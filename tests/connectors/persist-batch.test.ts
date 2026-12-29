@@ -252,3 +252,19 @@ it("descreve só os itens presentes com singular, plural e avisos", () => {
   expect(describeImport({ novas: 2, existentes: 1, posicoes: 1, precos: 3 }, 2))
     .toBe("Importação concluída: 2 movimentações novas, 1 movimentação já existia, 1 posição, 3 preços. Há 2 avisos.");
 });
+
+it("preserva a marca de desconsiderado e atualiza o saldo na reimportação", async () => {
+  const lote = batch();
+  lote.posicoes[0]!.saldoInformado = "15";
+  await run(lote);
+  const [asset] = await db.select().from(assets);
+  expect(asset?.desconsiderado).toBe(false);
+  await db.update(assets).set({ desconsiderado: true }).where(eq(assets.id, asset!.id));
+
+  lote.posicoes[0]!.saldoInformado = "18";
+  await run(lote);
+  expect(await db.select().from(assets)).toMatchObject([{ id: asset!.id, desconsiderado: true }]);
+  expect(await db.select().from(positionSnapshots)).toMatchObject([{
+    assetId: asset!.id, saldoInformado: "18.0000000000",
+  }]);
+});

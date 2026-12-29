@@ -53,6 +53,7 @@ export interface PortfolioValuation {
   patrimonio: DecimalString;
   parcial: boolean;
   posicoes: PositionValuation[];
+  desconsideradas: PositionValuation[];
   porAgrupamento: GroupTotal[];
 }
 
@@ -179,7 +180,9 @@ function valueMarket(
   valueByPrice(p, p.quantidade, price, refDate);
 }
 
-function totals(posicoes: PositionValuation[], dataReferencia: IsoDate): PortfolioValuation {
+function totals(
+  posicoes: PositionValuation[], desconsideradas: PositionValuation[], dataReferencia: IsoDate,
+): PortfolioValuation {
   const groups = new Map<InstitutionId, GroupTotal>();
   for (const p of posicoes) {
     const agrupamento = p.agrupamento;
@@ -193,12 +196,13 @@ function totals(posicoes: PositionValuation[], dataReferencia: IsoDate): Portfol
   const total = porAgrupamento.reduce((sum, g) => sum.plus(g.valor), dec("0"));
   return {
     dataReferencia, patrimonio: toDecimalString(total), parcial: porAgrupamento.some((g) => g.parcial),
-    posicoes, porAgrupamento,
+    posicoes, desconsideradas, porAgrupamento,
   };
 }
 
 export function valuePortfolio(ds: PortfolioDataset, refDate: IsoDate): PortfolioValuation {
   const positions: PositionValuation[] = [];
+  const excluded: PositionValuation[] = [];
   const accounts = ds.accounts.filter((a) => a.portfolioId === ds.portfolioId);
   const accountIds = new Set(accounts.map((a) => a.id));
   const assets = ds.assets.filter((a) => a.portfolioId === ds.portfolioId);
@@ -223,7 +227,9 @@ export function valuePortfolio(ds: PortfolioDataset, refDate: IsoDate): Portfoli
       } else if (history.some((t) => t.accountId === account.id && t.quantidade !== null)) {
         if (dec(marketQuantity(history, account.id, asset.id, refDate)).isZero()) p.status = "zerada";
       }
-      if (p.status !== "zerada") positions.push(p);
+      if (p.status === "zerada") continue;
+      if (asset.desconsiderado) excluded.push(p);
+      else positions.push(p);
     }
   }
 
@@ -250,7 +256,7 @@ export function valuePortfolio(ds: PortfolioDataset, refDate: IsoDate): Portfoli
       positions.push(p);
     }
   }
-  return totals(positions, refDate);
+  return totals(positions, excluded, refDate);
 }
 
 export function patrimonySeries(ds: PortfolioDataset, dates: IsoDate[]) {
