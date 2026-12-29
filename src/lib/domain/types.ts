@@ -44,6 +44,7 @@ export interface Asset {
   moeda: string;
   vencimento: IsoDate | null;
   emissor: string | null;
+  desconsiderado?: boolean;
 }
 
 export interface Transaction {

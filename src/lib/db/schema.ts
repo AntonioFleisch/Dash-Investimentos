@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  check, date, foreignKey, index, integer, numeric, pgEnum, pgTable,
+  boolean, check, date, foreignKey, index, integer, numeric, pgEnum, pgTable,
   primaryKey, text, timestamp, unique, uuid,
 } from "drizzle-orm/pg-core";
 
@@ -93,6 +93,7 @@ export const assets = pgTable("assets", {
   taxaContratada: rate("taxa_contratada"),
   percentualIndexador: rate("percentual_indexador"),
   spread: rate("spread"),
+  desconsiderado: boolean("desconsiderado").notNull().default(false),
   moeda: text("moeda").notNull(),
   sourceId: text("source_id"),
 }, (t) => [

@@ -256,3 +256,45 @@ it.each([null, "0"])("mantém o Tesouro comprado após saldo zero com quantidade
   expect(valuePortfolio(ds, "2026-01-31").posicoes.find((p) => p.assetId === bond.id))
     .toMatchObject({ quantidade: "1" });
 });
+
+it("separa a posição desconsiderada com a mesma avaliação e soma só a outra", () => {
+  const ds = dataset([], [snapshot, { ...snapshot, id: "tesouro", assetId: bond.id, saldoInformado: "42.5" }]);
+  const before = valuePortfolio(ds, day);
+  expect(before.patrimonio).toBe("142.5");
+
+  ds.assets = [rdb, { ...bond, desconsiderado: true }];
+  const result = valuePortfolio(ds, day);
+  expect(result.posicoes).toEqual([before.posicoes[0]]);
+  expect(result.desconsideradas).toEqual([before.posicoes[1]]);
+  expect(result).toMatchObject({
+    patrimonio: "100", parcial: false,
+    porAgrupamento: [{ agrupamento: "rico", valor: "100", numPosicoes: 1, parcial: false }],
+  });
+});
+
+it("mantém o alerta de saldo ausente só na posição desconsiderada", () => {
+  const ds = dataset([deposit], [{ ...snapshot, saldoInformado: null }]);
+  ds.assets = [{ ...rdb, desconsiderado: true }];
+  expect(valuePortfolio(ds, day)).toMatchObject({
+    patrimonio: "100", parcial: false, posicoes: [{ tipo: "caixa" }],
+    porAgrupamento: [{ numPosicoes: 1, parcial: false }],
+    desconsideradas: [{ assetId: rdb.id, valor: null, status: "sem_avaliacao", alertas: [{ tipo: "sem_saldo" }] }],
+  });
+});
+
+it("mantém a compra de ativo desconsiderado no cálculo do caixa", () => {
+  const ds = dataset([{ ...deposit, valor: "125" }, buy]);
+  const cash = valuePortfolio(ds, day).posicoes.find((p) => p.tipo === "caixa");
+  expect(cash?.valor).toBe("25");
+  ds.assets = [{ ...stock, desconsiderado: true }];
+  const result = valuePortfolio(ds, day);
+  expect(result.posicoes).toEqual([cash]);
+  expect(result.patrimonio).toBe("25");
+  expect(result.desconsideradas).toMatchObject([{ assetId: stock.id, valor: "100" }]);
+});
+
+it("deixa a posição desconsiderada encerrada fora das duas listas", () => {
+  const ds = dataset([], [{ ...snapshot, saldoInformado: "0" }]);
+  ds.assets = [{ ...rdb, desconsiderado: true }];
+  expect(valuePortfolio(ds, day)).toMatchObject({ posicoes: [], desconsideradas: [] });
+});

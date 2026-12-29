@@ -44,8 +44,10 @@ export function seriesDates(range: SeriesRange, refDate: IsoDate, firstDataDate:
 }
 
 export function firstDataDate(ds: PortfolioDataset): IsoDate | null {
+  const excluded = new Set(ds.assets.filter((a) => a.desconsiderado).map((a) => a.id));
   let first: IsoDate | null = null;
-  for (const { data } of [...ds.transactions, ...ds.snapshots]) {
+  for (const { data, assetId } of [...ds.transactions, ...ds.snapshots]) {
+    if (assetId !== null && excluded.has(assetId)) continue;
     if (first === null || data < first) first = data;
   }
   return first;

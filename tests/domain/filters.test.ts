@@ -75,3 +75,12 @@ it("ordena linhas, grupos, maiores posições e fatias independentemente da orde
   expect(allocation.fatias.map((s) => s.chave)).toEqual(["acao", "tesouro", "caixa"]);
   expect(original.posicoes[0]!.nome).toBe("Zeta");
 });
+
+it("preserva as desconsideradas na ordem de avaliação mesmo quando o filtro as excluiria", () => {
+  const marked = valuePortfolio({
+    ...ds, assets: ds.assets.map((a) => ({ ...a, desconsiderado: true })),
+  }, day);
+  const filtered = applyFilters(marked, { classe: ["caixa"] });
+  expect(filtered.posicoes).toMatchObject([{ tipo: "caixa", valor: "20" }]);
+  expect(filtered.desconsideradas).toEqual(portfolio.posicoes.filter((p) => p.tipo === "ativo"));
+});

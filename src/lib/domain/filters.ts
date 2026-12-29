@@ -80,7 +80,7 @@ export function applyFilters(v: PortfolioValuation, f: PositionFilters): Portfol
   }));
   const total = porAgrupamento.reduce((sum, g) => sum.plus(g.valor), dec("0"));
   return {
-    dataReferencia: v.dataReferencia, patrimonio: toDecimalString(total),
+    dataReferencia: v.dataReferencia, desconsideradas: v.desconsideradas, patrimonio: toDecimalString(total),
     parcial: porAgrupamento.some((g) => g.parcial), posicoes, porAgrupamento,
   };
 }
