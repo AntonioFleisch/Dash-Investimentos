@@ -13,12 +13,13 @@ import { isFixedIncomeClass } from "@/lib/domain/classification";
 import { groupPositions } from "@/lib/domain/filters";
 import { formatDate, formatPlainDecimal, formatPrice, formatQuantity } from "@/lib/domain/format";
 import type { ConnectorId, PortfolioDataset } from "@/lib/domain/types";
-import { valuePortfolio } from "@/lib/domain/valuation";
+import { valuePortfolio, type PositionValuation } from "@/lib/domain/valuation";
 import { defaultReferenceDate } from "@/lib/portfolio";
 import { getSelectedPortfolio } from "@/lib/portfolio-selection";
 import { TransactionTable } from "../../movimentacoes/transaction-table";
 import NotFound from "../../not-found";
 import { History } from "./history";
+import { TreasuryPanel } from "./treasury-panel";
 
 function percent(value: string | null) {
   return value === null ? null : formatPlainDecimal(value) + "%";
@@ -45,9 +46,9 @@ function Details({ asset }: { asset: AssetRow }) {
   );
 }
 
-function Positions({ asset, ds, date }: { asset: AssetRow; ds: PortfolioDataset; date: string }) {
-  const valuation = valuePortfolio(ds, date);
-  const posicoes = [...valuation.posicoes, ...valuation.desconsideradas].filter((p) => p.assetId === asset.id);
+function Positions({ asset, ds, date, posicoes }: {
+  asset: AssetRow; ds: PortfolioDataset; date: string; posicoes: PositionValuation[];
+}) {
   const [group] = groupPositions({ posicoes }, "classe");
   if (!group) return <p className="panel">Sem posição em {formatDate(date)}.</p>;
   const accounts = new Map(ds.accounts.map((a) => [a.id, a]));
@@ -111,6 +112,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
     getPortfolioDataset(db, portfolio, date),
     listTransactions(db, portfolio, { filtros: { assetId: asset.id, ate: date }, ordem: "data_desc" }, 1, 10),
   ]);
+  const valuation = valuePortfolio(ds, date);
+  const posicoes = [...valuation.posicoes, ...valuation.desconsideradas].filter((p) => p.assetId === asset.id);
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -125,7 +128,10 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         </p>
       )}
       <Details asset={asset} />
-      <Positions asset={asset} ds={ds} date={date} />
+      <Positions asset={asset} ds={ds} date={date} posicoes={posicoes} />
+      {asset.classe === "tesouro" && posicoes.length > 0 && (
+        <TreasuryPanel asset={asset} ds={ds} date={date} positions={posicoes} />
+      )}
       <History asset={asset} ds={ds} />
       <section className="panel overflow-hidden p-0 sm:p-0">
         <div className="flex items-center justify-between gap-2 p-4">

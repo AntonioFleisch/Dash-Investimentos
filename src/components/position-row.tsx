@@ -24,8 +24,8 @@ function dash(reason: string) {
 const notApplicable = dash("Não aplicável");
 const notCalculable = dash("Não calculável");
 
-export function PositionRow({ p, custodian, total, account }: {
-  p: PositionValuation; custodian: string; total: string; account?: string;
+export function PositionRow({ p, custodian, total, account, rate }: {
+  p: PositionValuation; custodian: string; total: string; account?: string; rate?: string;
 }) {
   const cash = p.tipo === "caixa";
   const fixed = isFixedIncomeClass(p.classificacao.classe);
@@ -35,6 +35,7 @@ export function PositionRow({ p, custodian, total, account }: {
     <tr>
       <td className="min-w-48 max-w-72 text-left whitespace-normal">
         <PositionName position={p} account={account} />
+        {rate && <p className="text-xs text-muted-foreground">{rate}</p>}
         {p.alertas.filter((a) => a.tipo !== "desatualizado").map((a, i) =>
           <p key={i} className="warning mt-1"><CircleAlert size={14} />{alertMessage(a)}</p>)}
         {p.status === "nao_avaliada_brl" && <p className="warning">Sem conversão para BRL</p>}

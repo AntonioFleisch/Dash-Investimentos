@@ -8,7 +8,8 @@ import { getDb } from "@/lib/db/client";
 import { getPortfolioDataset } from "@/lib/db/queries";
 import { applyFilters, dimensions, groupPositions, parseFilters, type SearchParams } from "@/lib/domain/filters";
 import { assessedPatrimony } from "@/lib/domain/series";
-import { valuePortfolio } from "@/lib/domain/valuation";
+import { formatTreasuryRate, treasuryYield } from "@/lib/domain/treasury";
+import { valuePortfolio, type PositionValuation } from "@/lib/domain/valuation";
 import { defaultReferenceDate } from "@/lib/portfolio";
 import { getSelectedPortfolio } from "@/lib/portfolio-selection";
 
@@ -25,6 +26,14 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
   const description = accountDescriptions(all, ds.accounts);
   const groups = groupPositions(filtered, dimension);
   const total = assessedPatrimony(filtered);
+
+  function contractedRate(p: PositionValuation) {
+    if (p.classificacao.classe !== "tesouro") return;
+    const { taxaMedia, aproximada } = treasuryYield(ds, p, date);
+    if (taxaMedia === null) return;
+    const rate = formatTreasuryRate(taxaMedia, { nome: p.nome, indexador: p.classificacao.indexador });
+    return (aproximada ? "cerca de " : "") + rate;
+  }
 
   return (
     <>
@@ -63,7 +72,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                         <td className="font-bold">{positionValue(subtotal)}{partial && <span className="block text-xs">Subtotal parcial</span>}</td>
                         <td>{shareLabel(subtotal, all.patrimonio)}</td>
                       </tr>
-                      {rows.map((p) => <PositionRow key={rowId(p)} p={p} total={all.patrimonio} account={description(p)}
+                      {rows.map((p) => <PositionRow key={rowId(p)} p={p} total={all.patrimonio} account={description(p)} rate={contractedRate(p)}
                         custodian={accounts.get(p.accountId)?.custodiante || label(p.institutionId)} />)}
                     </tbody>
                   ))}

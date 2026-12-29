@@ -5,8 +5,8 @@ O app não envia ordens, não movimenta dinheiro e não guarda senhas de
 instituições.
 
 O menu reúne **Visão geral**, **Carteira**, **Instituições**, **Movimentações**,
-**Conexões** e **Lançamentos**. Ainda não há sincronização com corretora de cripto
-nem cálculo de rentabilidade.
+**Conexões** e **Lançamentos**. A rentabilidade é calculada apenas para o Tesouro
+Direto. Ainda não há sincronização com corretora de cripto.
 
 Para abrir o app, siga os passos **1 a 6**, na ordem. A instalação, o lint,
 a verificação de tipos, os testes e o build funcionam sem banco e sem segredos.
