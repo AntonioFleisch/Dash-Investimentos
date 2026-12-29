@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import { DimensionSelect } from "@/components/dimension-select";
-import { accountDescriptions, EmptyPortfolio, label, PageHeader, PartialNotice, positionValue, rowId, shareLabel, Sources } from "@/components/portfolio";
+import { DisregardButton } from "@/components/disregard-button";
+import { accountDescriptions, EmptyPortfolio, label, PageHeader, PartialNotice, PositionName, positionValue, rowId, shareLabel, Sources } from "@/components/portfolio";
 import { PositionFilterBar } from "@/components/position-filters";
 import { PositionRow } from "@/components/position-row";
 import { getDb } from "@/lib/db/client";
@@ -28,7 +29,10 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Carteira" date={date} />
-      {!all.posicoes.length ? <EmptyPortfolio portfolio={portfolio} /> : (
+      {!all.posicoes.length && (all.desconsideradas.length
+        ? <p className="panel">Todas as posições estão desconsideradas.</p>
+        : <EmptyPortfolio portfolio={portfolio} />)}
+      {all.posicoes.length > 0 && (
         <>
           <PositionFilterBar filters={filters} group={dimension} />
           <section className="panel overflow-hidden p-0 sm:p-0">
@@ -72,6 +76,26 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
             </div>
           </section>
         </>
+      )}
+      {all.desconsideradas.length > 0 && (
+        <section className="panel space-y-3">
+          <div>
+            <h2>Desconsideradas</h2>
+            <p className="text-sm text-muted-foreground">Não entram no patrimônio, nos gráficos nem nos percentuais.</p>
+          </div>
+          <ul className="divide-y border-t">
+            {all.desconsideradas.map((p) => (
+              <li key={rowId(p)} className="flex flex-wrap items-center gap-3 py-3 last:pb-0">
+                <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
+                  <PositionName position={p} />
+                  <p className="text-xs text-muted-foreground">{label(p.agrupamento)}</p>
+                </div>
+                <span className="font-semibold wrap-anywhere">{positionValue(p.valor)}</span>
+                {portfolio === "pessoal" && p.assetId && <DisregardButton assetId={p.assetId} disregarded />}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

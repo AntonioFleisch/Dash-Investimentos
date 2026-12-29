@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DisregardButton } from "@/components/disregard-button";
 import { priceSourceLabel } from "@/components/labels";
 import { label, PageHeader, positionValue } from "@/components/portfolio";
 import { alertMessage } from "@/components/position-row";
@@ -45,7 +46,8 @@ function Details({ asset }: { asset: AssetRow }) {
 }
 
 function Positions({ asset, ds, date }: { asset: AssetRow; ds: PortfolioDataset; date: string }) {
-  const posicoes = valuePortfolio(ds, date).posicoes.filter((p) => p.assetId === asset.id);
+  const valuation = valuePortfolio(ds, date);
+  const posicoes = [...valuation.posicoes, ...valuation.desconsideradas].filter((p) => p.assetId === asset.id);
   const [group] = groupPositions({ posicoes }, "classe");
   if (!group) return <p className="panel">Sem posição em {formatDate(date)}.</p>;
   const accounts = new Map(ds.accounts.map((a) => [a.id, a]));
@@ -111,7 +113,17 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   ]);
   return (
     <>
-      <PageHeader title={asset.nome} date={date} />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-auto wrap-anywhere">
+          <PageHeader title={asset.nome} date={date} />
+        </div>
+        {portfolio === "pessoal" && <DisregardButton assetId={asset.id} disregarded={asset.desconsiderado} />}
+      </div>
+      {asset.desconsiderado && (
+        <p className="rounded-lg bg-highlight p-4 text-primary">
+          Desconsiderada: fora do patrimônio, dos gráficos e dos percentuais. Os dados continuam sendo atualizados.
+        </p>
+      )}
       <Details asset={asset} />
       <Positions asset={asset} ds={ds} date={date} />
       <History asset={asset} ds={ds} />
