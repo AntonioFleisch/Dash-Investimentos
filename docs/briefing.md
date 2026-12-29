@@ -52,12 +52,12 @@ Quem continuar confere o que já existe contra a spec, traz a `main` para a bran
 
 Se faltar memória nos testes, use `pnpm test --maxWorkers=3`.
 
-Cada sessão do Codex usa a própria pasta. Para uma task nova e para uma branch que já existe:
+Cada sessão do Codex usa a própria pasta, dentro de `Dash`, ao lado do repositório principal. Rode na raiz dele, para uma task nova e para uma branch que já existe:
 
 ```powershell
 git fetch origin
-git worktree add ../dash-003c -b task/003c-caixinhas-dados origin/main
-git worktree add ../dash-004d task/004d-taxas-tesouro-telas
+git worktree add ../Dash/dash-003c -b task/003c-caixinhas-dados origin/main
+git worktree add ../Dash/dash-004d task/004d-taxas-tesouro-telas
 ```
 
 ## Para o Codex
