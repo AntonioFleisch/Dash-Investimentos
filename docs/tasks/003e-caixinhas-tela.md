@@ -47,17 +47,18 @@ export function saveBox(db: Db, portfolioId: PortfolioId, nome: string, id?: str
 export function deleteBox(db: Db, portfolioId: PortfolioId, id: string): Promise<void>;
 export function moveDeposits(
   db: Db, portfolioId: PortfolioId, depositIds: string[], boxId: string | null,
-): Promise<void>;
+): Promise<string | null>; // o nome da caixinha de destino; nulo em "Sem caixinha"
 ```
 
 - `remuneracao` é o nome da linha sem caixinha, como "RDB Nubank 100% do CDI".
-- `linhas`: só as que têm algum depósito com saldo na última leitura.
+- Depósito com saldo é o que tem mais que zero na última leitura. Com zero, está resgatado.
+- `linhas`: só as que têm algum depósito com saldo.
 - `depositos`: todos, com o saldo da última leitura, do mais novo para o mais antigo e, no mesmo dia, do maior valor aplicado para o menor. Sem emissão, no fim.
 - `semCaixinha`: depósitos com saldo e sem caixinha. É zero enquanto não existir nenhuma caixinha.
 - As consultas começam com `requireSession()`.
 - As três gravações rodam numa transação que primeiro bloqueia a carteira em `portfolios`, como `persistBatch`. `moveDeposits` e a mudança de nome terminam com `rebuildDepositLines`.
 - `moveDeposits` é tudo ou nada: se um depósito ou a caixinha não existe na carteira, nada muda.
-- `deleteBox` só apaga caixinha sem nenhum depósito, nem resgatado, e apaga junto as linhas dela em `assets`.
+- `deleteBox` só apaga caixinha sem nenhum depósito, nem resgatado, e apaga junto as linhas dela em `assets`. Se uma delas ainda tem saldo ou movimentação, que só podem ser lançados à mão, recusa.
 - Recusas usam `ManualError`, que `runOperation` já transforma em mensagem.
 
 ### Server Actions
@@ -71,6 +72,7 @@ Três, no padrão de src/app/(app)/ativos/actions.ts, com `FormData`: `requireSe
 | Nome repetido | Já existe uma caixinha com esse nome. |
 | Criou, renomeou ou excluiu | Caixinha criada. / Caixinha renomeada. / Caixinha excluída. |
 | Excluir com depósitos | Esta caixinha tem depósitos. Mova todos antes de excluir. |
+| Excluir com lançamentos à mão | Exclua antes os lançamentos desta conta/aplicação. |
 | Nenhum depósito marcado | Marque ao menos um depósito. |
 | Moveu para uma caixinha | 1 depósito movido para Viagem. / 3 depósitos movidos para Viagem. |
 | Moveu para "Sem caixinha" | 1 depósito ficou sem caixinha. / 3 depósitos ficaram sem caixinha. |
@@ -96,10 +98,10 @@ Caixinhas do Nubank                         Referência em 29/12/2026
 │ Sem caixinha                                          R$ 1.530,00 │
 │ RDB Nubank 100% do CDI                             [Desconsiderar]│
 │ [ ] Marcar os 2                                                   │
-│ [x] 05/01/2026                                        R$ 1.020,00 │
-│     R$ 1.000,00 aplicados                                         │
 │ [ ] 12/02/2026                                          R$ 510,00 │
 │     R$ 500,00 aplicados                                           │
+│ [x] 05/01/2026                                        R$ 1.020,00 │
+│     R$ 1.000,00 aplicados                                         │
 │ > 3 já resgatados                                                 │
 └───────────────────────────────────────────────────────────────────┘
 ┌───────────────────────────────────────────────────────────────────┐
@@ -118,7 +120,7 @@ Caixinhas do Nubank                         Referência em 29/12/2026
 - **Barra de mover**: presa ao pé da tela enquanto houver depósito marcado, com a contagem, o destino (as caixinhas e "Sem caixinha") e o botão. Depois de mover, as marcas saem, e a barra mostra o resultado com `role="status"` até a próxima marca. O destino escolhido continua.
 - **Renomear** troca o título por um campo com "Salvar" e "Cancelar". **Excluir** só aparece na caixinha sem nenhum depósito e não pede confirmação.
 - **Sem nenhuma caixinha**, os depósitos aparecem sem as caixas de marcar.
-- **Sem depósitos**: "Nenhum depósito do Nubank ainda. Sincronize em Conexões.", com link. Na demo: "Disponível na carteira pessoal."
+- **Sem depósitos**: "Nenhum depósito do Nubank ainda. Sincronize em Conexões.", com link. Na demo: "Disponível na carteira pessoal." Nos dois casos, o cabeçalho é só o título, sem a data.
 
 A tela usa o que o app já tem: os componentes `PageHeader`, `Button` e `DisregardButton`, e as classes `panel`, `control` e `warning` de src/app/globals.css. Os totais são somados no servidor, em decimal, e chegam prontos ao componente de cliente. Os formulários seguem a regra de `onSubmit` + `startTransition` e ficam desabilitados até `useReady`.
 

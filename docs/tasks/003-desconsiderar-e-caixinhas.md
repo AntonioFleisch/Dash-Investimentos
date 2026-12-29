@@ -36,7 +36,7 @@ Depois da 003d vem a [005d](005d-historico-do-nubank.md), que calcula os saldos 
 - Depósito sem caixinha indicada fica numa linha à parte, visível, que conta no patrimônio como hoje.
 - Indicar a caixinha dos já resgatados é opcional: só muda os meses passados do gráfico e as movimentações.
 
-Na primeira sincronização depois da 003d, os saldos do Nubank lidos antes são apagados, porque somavam as caixinhas. Até a 005d calcular esses dias, eles aparecem como parciais no gráfico.
+Na primeira sincronização depois da 003d, os saldos do Nubank lidos antes são apagados, porque somavam as caixinhas. Até a 005d, esses dias aparecem como parciais no gráfico. Ela calcula só os fins de mês, e esses dias passam a repetir o último.
 
 ## Critérios de aceite da 003
 
