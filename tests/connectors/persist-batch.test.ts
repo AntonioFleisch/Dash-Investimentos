@@ -284,3 +284,24 @@ it("preserva a taxa contratada da compra ao reimportar o mesmo lote", async () =
     id: purchase!.id, taxaContratada: "7.120000",
   }]);
 });
+
+it("substitui o saldo estimado pelo lido na mesma data e remove a marca", async () => {
+  const lote = batch();
+  const balance = { conta: "a", ativo: "x", data, quantidade: null, saldoInformado: "15" };
+  lote.posicoes = [{ ...balance, estimado: true }];
+  await run(lote);
+  expect(await db.select().from(positionSnapshots)).toMatchObject([
+    { saldoInformado: "15.0000000000", estimado: true },
+  ]);
+
+  lote.posicoes = [{ ...balance, saldoInformado: "18" }];
+  await run(lote);
+  expect(await db.select().from(positionSnapshots)).toMatchObject([
+    { saldoInformado: "18.0000000000", estimado: false },
+  ]);
+});
+
+it("grava estimado como false quando o lote omite a marca", async () => {
+  await run(batch());
+  expect(await db.select().from(positionSnapshots)).toMatchObject([{ estimado: false }]);
+});

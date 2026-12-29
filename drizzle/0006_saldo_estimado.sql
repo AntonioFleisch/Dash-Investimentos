@@ -1,0 +1,1 @@
+ALTER TABLE "position_snapshots" ADD COLUMN "estimado" boolean DEFAULT false NOT NULL;

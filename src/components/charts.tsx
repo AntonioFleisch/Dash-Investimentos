@@ -6,34 +6,51 @@ import { formatBRL, formatDate, formatPercent } from "@/lib/domain/format";
 type Point = { date: string; amount: string | null; status: string };
 type Slice = { name: string; amount: string; percent: string; fill: string };
 
-export function HistoryChart({ points, ticks }: { points: Point[]; ticks: string[] }) {
+// Marcas redondas a partir do zero: a altura de cada ponto fica proporcional ao valor.
+function roundTicks(values: number[]): number[] {
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
+  const rough = (max - min) / 5 || 1;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = power * ([1, 2, 2.5, 5].find((n) => n * power >= rough) ?? 10);
+  const first = Math.floor(min / step);
+  const last = Math.max(Math.ceil(max / step), first + 1);
+  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+}
+
+export function HistoryChart({ points }: { points: Point[] }) {
   const data = points.map((p) => ({ ...p, y: p.amount === null ? null : Number(p.amount) }));
-  const axis = new Map(ticks.map((s) => [Number(s), formatBRL(s)]));
+  const ticks = roundTicks(data.map((p) => p.y ?? 0));
   const partial = points.some((p) => p.status);
   const showYear = points[0]?.date.slice(0, 4) !== points.at(-1)?.date.slice(0, 4);
   return (
     <>
       <div className="h-60 w-full text-[11px] text-muted-foreground">
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <AreaChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
+          {/* Animado no contêiner porque os pontos são recriados quando a janela muda de tamanho, e a animação recomeçaria. */}
+          <AreaChart className="motion-safe:animate-wipe" data={data} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="history" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--series)" stopOpacity={0.23} />
-                <stop offset="100%" stopColor="var(--series)" stopOpacity={0.01} />
+                <stop offset="0%" stopColor="var(--series)" stopOpacity={0.34} />
+                <stop offset="100%" stopColor="var(--series)" stopOpacity={0.14} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
             <XAxis dataKey="date" tickFormatter={(s: string) => showYear ? formatDate(s) : formatDate(s).slice(0, 5)}
               axisLine={false} tickLine={false} tickMargin={10} minTickGap={20} stroke="currentColor" />
-            <YAxis ticks={[...axis.keys()]} tickFormatter={(n: number) => axis.get(n) ?? ""}
-              domain={["dataMin", "dataMax"]} width="auto" tickMargin={8} stroke="currentColor" axisLine={false} tickLine={false} />
+            <YAxis ticks={ticks} tickFormatter={(n: number) => formatBRL(String(n))}
+              domain={[ticks[0]!, ticks.at(-1)!]} width="auto" tickMargin={8} stroke="currentColor" axisLine={false} tickLine={false} />
             <Tooltip cursor={{ stroke: "var(--muted-foreground)" }} content={({ payload }) => {
               const point: Point | undefined = payload[0]?.payload;
               return point && point.amount !== null ? (
                 <div className="rounded-lg border bg-card px-3 py-2 text-xs shadow-md">
                   {formatDate(point.date)}
                   <strong className="block text-sm text-foreground">{formatBRL(point.amount)}</strong>
-                  {point.status && <span className="text-warning">{point.status}</span>}
+                  {point.status && (
+                    <span className="flex items-center gap-1.5">
+                      <span className="size-2 rounded-full bg-[var(--partial)]" />{point.status}
+                    </span>
+                  )}
                 </div>
               ) : null;
             }} />
@@ -64,7 +81,7 @@ export function AllocationChart({ slices }: { slices: Slice[] }) {
       <div className="flex justify-center">
         <PieChart width={158} height={158}>
           <Pie data={data} dataKey="weight" innerRadius={53} outerRadius={76} stroke="var(--card)" strokeWidth={2}
-            isAnimationActive={false} />
+            animationBegin={0} animationDuration={800} />
           <Tooltip content={({ payload }) => {
             const slice: Slice | undefined = payload[0]?.payload;
             return slice ? <div className="rounded-md border bg-card p-2 text-xs shadow">

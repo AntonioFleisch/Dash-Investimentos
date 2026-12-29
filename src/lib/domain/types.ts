@@ -74,6 +74,7 @@ export interface Snapshot {
   data: IsoDate;
   quantidade: DecimalString | null;
   saldoInformado: DecimalString | null;
+  estimado?: boolean;
 }
 
 export interface Price {
