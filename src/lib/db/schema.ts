@@ -5,7 +5,6 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const portfolioTipo = pgEnum("portfolio_tipo", ["demo", "pessoal"]);
-export const connectorTipo = pgEnum("connector_tipo", ["demo", "manual", "b3_import", "mercado_bitcoin"]);
 export const syncResultado = pgEnum("sync_resultado", [
   "em_processamento", "sucesso", "erro", "nao_implementado",
 ]);
@@ -43,7 +42,7 @@ export const institutions = pgTable("institutions", {
 
 export const connectors = pgTable("connectors", {
   id: text("id").primaryKey(),
-  tipo: connectorTipo("tipo").notNull().unique(),
+  tipo: text("tipo").notNull().unique(),
 });
 
 const portfolioId = () => text("portfolio_id").notNull().references(() => portfolios.id);

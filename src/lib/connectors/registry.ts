@@ -2,6 +2,7 @@ import "server-only";
 import type { ConnectorId } from "@/lib/domain/types";
 import type { Connector } from "./base";
 import * as b3 from "./b3-import";
+import * as pluggy from "./pluggy";
 import * as mb from "./mercado-bitcoin";
 
 const institutions = ["rico", "tesouro_direto", "nubank", "mercado_bitcoin"];
@@ -28,6 +29,12 @@ export const CONNECTORS: Readonly<Record<ConnectorId, Connector>> = {
     validateConfig: () => ({ ok: true }),
     getCapabilities: b3.getCapabilities,
     importFile: b3.importFile,
+  },
+  pluggy: {
+    id: "pluggy", nome: "Nubank (Open Finance)",
+    validateConfig: pluggy.validateConfig,
+    getCapabilities: pluggy.getCapabilities,
+    sync: pluggy.sync,
   },
   mercado_bitcoin: {
     id: "mercado_bitcoin", nome: "Mercado Bitcoin",

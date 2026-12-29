@@ -97,7 +97,7 @@ export default async function Connections() {
       <PricePanel portfolio={portfolio} />
       {connectors.map(({ connector, capabilities, status }) => {
         const { id, nome } = connector;
-        const { capacidade, instituicoes, descricao } = capabilities;
+        const { capacidade, instituicoes, descricao, sincronizar } = capabilities;
         return (
           <section key={id} className="panel grid gap-5 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-3">
@@ -111,8 +111,10 @@ export default async function Connections() {
               <p className="text-xs font-medium text-muted-foreground">{instituicoes.map(label).join(" · ")}</p>
               <p>{descricao}</p>
               {id === "b3_import" && <UploadForm key={portfolio} disabled={isDemo} genericError={GENERIC_ERROR} />}
-              {id === "mercado_bitcoin" && <SyncForm key={portfolio} disabled={isDemo} />}
-              {isDemo && (id === "b3_import" || id === "mercado_bitcoin") && (
+              {sincronizar && (
+                <SyncForm key={portfolio} connectorId={id} disabled={isDemo || capacidade === "nao_configurado"} />
+              )}
+              {isDemo && (id === "b3_import" || sincronizar) && (
                 <p className="text-xs text-muted-foreground">Disponível na carteira pessoal.</p>
               )}
               {id === "demo" && <DeleteDemoForm empty={!hasDemo} />}

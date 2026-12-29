@@ -29,6 +29,6 @@ it("desabilita o arquivo e Enviar arquivo antes da hidratação", async () => {
 });
 
 it("desabilita Sincronizar antes da hidratação", async () => {
-  const form = await html(createElement(SyncForm, { disabled: false }));
+  const form = await html(createElement(SyncForm, { disabled: false, connectorId: "mercado_bitcoin" }));
   expect(form).toMatch(/<button\b[^>]* disabled=""[^>]*>.*Sincronizar<\/button>/);
 });

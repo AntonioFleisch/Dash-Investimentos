@@ -5,8 +5,8 @@ O app não envia ordens, não movimenta dinheiro e não guarda senhas de
 instituições.
 
 O menu reúne **Visão geral**, **Carteira**, **Instituições**, **Movimentações**,
-**Conexões** e **Lançamentos**. Ainda não há importação de extratos da B3,
-sincronização com o Mercado Bitcoin, preços reais nem cálculo de rentabilidade.
+**Conexões** e **Lançamentos**. Ainda não há sincronização com corretora de cripto
+nem cálculo de rentabilidade.
 
 Para abrir o app, siga os passos **1 a 6**, na ordem. A instalação, o lint,
 a verificação de tipos, os testes e o build funcionam sem banco e sem segredos.
@@ -66,7 +66,8 @@ Em `.env.local`, preencha `DATABASE_URL` com a URL **com pooler da dev**,
 Se `APP_PASSWORD` ou `SESSION_SECRET` faltar ou tiver menos caracteres que o
 mínimo, o app indica a variável no terminal e encerra durante a inicialização.
 
-Você pode deixar `MB_API_KEY`, `MB_API_SECRET` e `BRAPI_TOKEN` vazias. O app funciona sem elas.
+Você pode deixar `MB_API_KEY`, `MB_API_SECRET`, `BRAPI_TOKEN`, `PLUGGY_CLIENT_ID`,
+`PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` vazias. O app funciona sem elas.
 Defina `DATABASE_ENV=development` somente nesse arquivo e apenas com a branch
 `dev`. Nunca versione o arquivo nem compartilhe a saída do gerador.
 
@@ -130,6 +131,12 @@ para essas variáveis. Não defina `DATABASE_ENV` na Vercel.
 A chave `BRAPI_TOKEN` é opcional. Crie uma chave gratuita em [brapi.dev](https://brapi.dev)
 para atualizar os preços de ações, FIIs, ETFs e BDRs. A brapi recebe os tickers
 consultados, mas não as quantidades.
+
+As chaves `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` são opcionais e
+servem para ler os RDBs do Nubank. No [Pluggy Passport](https://meu.pluggy.ai), conecte o
+Nubank, abra **Acesso à API**, libere essa conexão e copie os três valores. O segredo vence
+em 180 dias. A Pluggy guarda uma cópia de tudo o que você autorizar no Nubank, inclusive
+conta e cartão. O app só pede as aplicações.
 
 ## 8. Migrar produção antes do merge
 

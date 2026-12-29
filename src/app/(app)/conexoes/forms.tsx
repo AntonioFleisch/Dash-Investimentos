@@ -74,7 +74,7 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
   );
 }
 
-export function SyncForm({ disabled }: { disabled: boolean }) {
+export function SyncForm({ disabled, connectorId }: { disabled: boolean; connectorId: string }) {
   const ready = useReady();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -90,7 +90,7 @@ export function SyncForm({ disabled }: { disabled: boolean }) {
 
   return (
     <form onSubmit={submit} className="space-y-2">
-      <input type="hidden" name="connectorId" value="mercado_bitcoin" />
+      <input type="hidden" name="connectorId" value={connectorId} />
       <Button type="submit" disabled={disabled || pending || !ready}>
         <RefreshCw aria-hidden />{pending ? "Sincronizando…" : "Sincronizar"}
       </Button>

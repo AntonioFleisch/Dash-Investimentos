@@ -75,7 +75,7 @@ it("isola carteiras com o mesmo ticker, repete o seed e apaga apenas a demo", as
     expect(early[field].every((row) => row.data <= cutoff)).toBe(true);
   }
   const overview = await queries.getConnectorOverview(db, "demo");
-  expect(overview).toHaveLength(4);
+  expect(overview).toHaveLength(5);
   expect(overview.find((o) => o.connector.id === "demo")?.status.ultimoSucesso).toEqual(runs[0]);
   await deleteDemoPortfolio(db);
   expect(await personal()).toEqual(before);

@@ -107,3 +107,18 @@ it.each(["sync", "delete"])("com cookie, protege SQL e valores na falha de %s", 
     for (const args of log.mock.calls) expect(args).toEqual(["Falha ao executar a operação."]);
   }
 });
+
+it("só sincroniza a Pluggy na carteira pessoal com sessão", async () => {
+  const run = vi.spyOn(getConnector("pluggy"), "sync").mockResolvedValue({
+    resultado: "sucesso", avisos: [], erros: [], metadados: {},
+    lote: { contas: [], ativos: [], posicoes: [], transacoes: [], precos: [] },
+  });
+  vi.mocked(requireSession).mockImplementationOnce(async () => redirect("/login"));
+  await expect(sync("pluggy")).rejects.toThrow("NEXT_REDIRECT");
+  get.mockReturnValueOnce({ value: "demo" });
+  expect(await sync("pluggy")).toEqual({ ok: false, mensagem: "Disponível na carteira pessoal." });
+  expect(run).not.toHaveBeenCalled();
+  expect(await sync("pluggy")).toMatchObject({ ok: true });
+  expect(run).toHaveBeenCalledWith(expect.objectContaining({ portfolioId: "pessoal" }));
+  expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+});

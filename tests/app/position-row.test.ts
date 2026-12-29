@@ -12,7 +12,8 @@ function render(p: PositionValuation) {
 }
 
 it("distingue zero confirmado, saldo desatualizado e campos não aplicáveis", () => {
-  const [fixed] = valuePortfolio(dataset([], [{ ...snapshot, saldoInformado: "0" }]), "2026-03-15").posicoes;
+  const aporte = { ...deposit, assetId: snapshot.assetId, data: "2026-01-02" };
+  const [fixed] = valuePortfolio(dataset([aporte], [{ ...snapshot, saldoInformado: "0" }]), "2026-03-15").posicoes;
   const html = render(fixed!);
   expect(html).toContain("R$ 0,00");
   expect(html).toContain("Desatualizado · 01/01/2026");

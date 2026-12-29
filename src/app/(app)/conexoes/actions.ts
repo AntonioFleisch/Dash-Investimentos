@@ -12,7 +12,7 @@ import { getSelectedPortfolio } from "@/lib/portfolio-selection";
 
 export async function syncConnector(formData: FormData): Promise<ActionResult> {
   await requireSession();
-  const connector = z.literal("mercado_bitcoin").safeParse(formData.get("connectorId"));
+  const connector = z.enum(["mercado_bitcoin", "pluggy"]).safeParse(formData.get("connectorId"));
   if (!connector.success) return { ok: false, mensagem: "Conector inválido." };
   const portfolioId = await getSelectedPortfolio();
   if (portfolioId === "demo") return { ok: false, mensagem: "Disponível na carteira pessoal." };

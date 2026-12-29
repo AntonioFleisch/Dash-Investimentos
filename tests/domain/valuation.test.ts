@@ -229,3 +229,30 @@ it("não exibe RDB sem movimentação na véspera do primeiro saldo", () => {
   expect(valuePortfolio(ds, day)).toMatchObject({ posicoes: [], parcial: false });
   expect(valuePortfolio(ds, tomorrow).posicoes).toMatchObject([{ assetId: rdb.id, valor: "100" }]);
 });
+
+it.each([rdb, bond])("encerra $classe com saldo zero, salvo quantidade positiva ou movimento posterior", (asset) => {
+  const balance = { ...snapshot, assetId: asset.id, saldoInformado: "0.0000000000" };
+  const movement = { ...deposit, assetId: asset.id };
+  expect(valuePortfolio(dataset([movement], [balance]), day).posicoes).toEqual([]);
+  expect(valuePortfolio(dataset([], [{ ...balance, quantidade: "0.01" }]), day).posicoes)
+    .toMatchObject([{ assetId: asset.id, quantidade: "0.01" }]);
+  const later = { ...movement, data: tomorrow };
+  expect(valuePortfolio(dataset([later], [balance]), tomorrow).posicoes).toMatchObject([{
+    assetId: asset.id, valor: "0", alertas: [{ tipo: "movimentacao_apos_saldo", data: tomorrow }],
+  }]);
+});
+
+const zeroTreasuryBalance = { ...snapshot, assetId: bond.id, data: "2026-01-05", saldoInformado: "0" };
+const treasuryBuy = { ...buy, assetId: bond.id, data: "2026-01-10", quantidade: "1", valor: "10" };
+
+it.each([null, "0"])("retira o Tesouro após venda total com quantidade inicial %s", (quantidade) => {
+  const treasurySale = { ...sale, assetId: bond.id, data: "2026-01-20", quantidade: "-1", valor: "10" };
+  const ds = dataset([treasuryBuy, treasurySale], [{ ...zeroTreasuryBalance, quantidade }]);
+  expect(valuePortfolio(ds, "2026-01-31").posicoes.some((p) => p.assetId === bond.id)).toBe(false);
+});
+
+it.each([null, "0"])("mantém o Tesouro comprado após saldo zero com quantidade inicial %s", (quantidade) => {
+  const ds = dataset([treasuryBuy], [{ ...zeroTreasuryBalance, quantidade }]);
+  expect(valuePortfolio(ds, "2026-01-31").posicoes.find((p) => p.assetId === bond.id))
+    .toMatchObject({ quantidade: "1" });
+});
