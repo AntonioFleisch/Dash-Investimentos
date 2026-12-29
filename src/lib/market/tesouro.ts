@@ -2,10 +2,17 @@ import "server-only";
 import { dec } from "@/lib/domain/decimal";
 import type { DecimalString, IsoDate } from "@/lib/domain/types";
 
-export interface TreasuryPrice { chave: string; data: IsoDate; valor: DecimalString }
+export interface TreasuryPrice {
+  chave: string;
+  data: IsoDate;
+  valor: DecimalString;
+  taxaCompra: DecimalString | null;
+  taxaVenda: DecimalString;
+}
 
 const url = "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv";
 const header = "Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha";
+const ratePattern = /^-?\d{1,6},\d{2}$/;
 const invalid = "Formato inesperado no arquivo do Tesouro.";
 
 export function treasuryKey(nome: string, vencimento: IsoDate): string {
@@ -42,8 +49,9 @@ export async function readTreasuryPrices(
       return true;
     }
     const fields = line.split(";");
-    const [name, maturity, date, , , , , price] = fields;
+    const [name, maturity, date, buyRate, sellRate, buyPrice, , price] = fields;
     if (fields.length !== 8 || !name?.trim() || !maturity || !date || !price ||
+        !buyRate || !ratePattern.test(buyRate) || !sellRate || !ratePattern.test(sellRate) ||
         !/^\d{1,18},\d{2}$/.test(price)) throw new Error(invalid);
     const data = parseDate(date);
     const due = parseDate(maturity);
@@ -56,7 +64,11 @@ export async function readTreasuryPrices(
     if (chaves.has(chave) && dec(valor).gt("0")) {
       if (seen.has(chave)) throw new Error(invalid);
       seen.add(chave);
-      precos.push({ chave, data, valor });
+      precos.push({
+        chave, data, valor,
+        taxaCompra: buyRate === "0,00" && buyPrice === "0,00" ? null : buyRate.replace(",", "."),
+        taxaVenda: sellRate.replace(",", "."),
+      });
     }
     return true;
   }

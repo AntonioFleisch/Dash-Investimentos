@@ -72,7 +72,8 @@ describe("brapi", () => {
 
 const header = "Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha";
 const key = "tesouro ipca+|2035-05-15";
-const line = (date: string, price = "2629,19") => ["Tesouro IPCA+", "15/05/2035", date, "1", "2", "3", "4", price].join(";");
+const line = (date: string, price = "2629,19", buyRate = "7,12", sellRate = "7,24", buyPrice = "2650,00") =>
+  ["Tesouro IPCA+", "15/05/2035", date, buyRate, sellRate, buyPrice, "2630,00", price].join(";");
 const recent = line("23/12/2026");
 const csv = (...lines: string[]) => [header, ...lines].join("\r\n");
 const read = () => readTreasuryPrices(new Set([key]), "2026-12-20");
@@ -116,8 +117,8 @@ describe("Tesouro", () => {
       }, cancel,
     })));
     expect(await read()).toEqual({ completo: true, precos: [
-      { chave: key, valor: "2629.19", data: "2026-12-23" },
-      { chave: key, valor: "2629.19", data: "2026-12-20" },
+      { chave: key, valor: "2629.19", data: "2026-12-23", taxaCompra: "7.12", taxaVenda: "7.24" },
+      { chave: key, valor: "2629.19", data: "2026-12-20", taxaCompra: "7.12", taxaVenda: "7.24" },
     ] });
     expect(cancel).toHaveBeenCalledOnce();
     expect(request.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
@@ -131,9 +132,33 @@ describe("Tesouro", () => {
     await expect(read()).rejects.toThrow();
   });
 
+  it("preserva taxas negativas e só marca compra indisponível quando taxa e PU de compra são zero", async () => {
+    request.mockResolvedValue(new Response(csv(
+      line("23/12/2026", "10,00", "-0,15", "-0,05"),
+      line("22/12/2026", "10,00", "0,00", "0,00"),
+      line("21/12/2026", "10,00", "0,00", "0,00", "0,00"),
+      line("20/12/2026", "10,00", "1,23", "2,34", "0,00"),
+    )));
+    expect((await read()).precos).toMatchObject([
+      { taxaCompra: "-0.15", taxaVenda: "-0.05" },
+      { taxaCompra: "0.00", taxaVenda: "0.00" },
+      { taxaCompra: null, taxaVenda: "0.00" },
+      { taxaCompra: "1.23", taxaVenda: "2.34" },
+    ]);
+  });
+
+  it.each(["", "1.23", "texto", "1,2", "1,234", "1234567,89", "+1,23"])(
+    "recusa taxa de compra ou venda inválida %j", async (rate) => {
+      for (const row of [line("23/12/2026", "10,00", rate), line("23/12/2026", "10,00", "1,23", rate)]) {
+        request.mockResolvedValueOnce(new Response(csv(row)));
+        await expect(read()).rejects.toThrow("Formato inesperado no arquivo do Tesouro.");
+      }
+    },
+  );
+
   it("só permite resultado parcial no timeout com preço lido", async () => {
     request.mockResolvedValueOnce(timeoutResponse(csv(recent, "cortado"))).mockResolvedValueOnce(timeoutResponse(header + "\n"));
-    expect(await read()).toEqual({ completo: false, precos: [{ chave: key, valor: "2629.19", data: "2026-12-23" }] });
+    expect(await read()).toEqual({ completo: false, precos: [{ chave: key, valor: "2629.19", data: "2026-12-23", taxaCompra: "7.12", taxaVenda: "7.24" }] });
     await expect(read()).rejects.toThrow();
   });
 });
@@ -288,6 +313,74 @@ describe("atualização da carteira pessoal", () => {
     await movement(id, "2026-12-12");
     expect((await update()).gravados).toBe(5);
     expect(await db.select().from(prices)).toHaveLength(5);
+  });
+
+  it("grava taxas negativas e taxa de compra zero com PU em preços novos", async () => {
+    await add(treasury);
+    request.mockResolvedValueOnce(new Response(csv(
+      line("23/12/2026", "10,00", "0,00", "0,10"),
+      line("22/12/2026", "10,00", "-0,15", "-0,05"),
+    )));
+    expect(await update()).toEqual({ gravados: 2, avisos: [] });
+    expect(await db.select().from(prices).orderBy(prices.data)).toMatchObject([
+      { data: "2026-12-22", taxaCompra: "-0.150000", taxaVenda: "-0.050000" },
+      { data: "2026-12-23", taxaCompra: "0.000000", taxaVenda: "0.100000" },
+    ]);
+  });
+
+  it.each([
+    ["sem taxas até ontem", "23", null],
+    ["com taxas só hoje", "24", "7.24"],
+  ] as const)("relê desde dez dias antes e depois pula o título %s", async (_, day, taxaVenda) => {
+    const price = { assetId: await add(treasury), fonte: "tesouro", moeda: "BRL", valor: "10" };
+    await db.insert(prices).values([
+      { ...price, data: "2026-12-13" },
+      { ...price, data: "2026-12-" + day, taxaVenda },
+    ]);
+    request.mockResolvedValueOnce(new Response(csv(line(day + "/12/2026"), line("13/12/2026", "10,00", "6,00", "6,10"),
+      line("12/12/2026"))));
+    expect(await update()).toEqual({ gravados: 2, avisos: [] });
+    expect(request).toHaveBeenCalledOnce();
+    expect(await db.select().from(prices).orderBy(prices.data)).toMatchObject([
+      { data: "2026-12-13", taxaCompra: "6.000000", taxaVenda: "6.100000" },
+      { data: "2026-12-" + day, taxaCompra: "7.120000", taxaVenda: "7.240000" },
+    ]);
+    expect(await update()).toEqual({ gravados: 0, avisos: [] });
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it("pula histórico completo mesmo sem taxa de compra ou com preço da B3 sem taxas", async () => {
+    const price = { assetId: await add(treasury), data: "2026-12-23", moeda: "BRL", valor: "10" };
+    await db.insert(prices).values([
+      { ...price, fonte: "tesouro", taxaVenda: "0.00" },
+      { ...price, fonte: "b3" },
+    ]);
+    expect(await update()).toEqual({ gravados: 0, avisos: [] });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("após timeout tenta de novo enquanto houver preço antigo sem taxa de venda", async () => {
+    const price = { assetId: await add(treasury), fonte: "tesouro", moeda: "BRL", valor: "10" };
+    await db.insert(prices).values([
+      { ...price, data: "2026-12-13" },
+      { ...price, data: "2026-12-23" },
+    ]);
+    request.mockResolvedValueOnce(timeoutResponse(csv(recent, "parcial")))
+      .mockResolvedValueOnce(new Response(csv(recent, line("13/12/2026", "10,00", "0,00", "0,00", "0,00"))));
+    expect(await update()).toEqual({ gravados: 1, avisos: [
+      "O histórico do Tesouro ficou incompleto, com preços só desde 23/12/2026.",
+    ] });
+    expect(request).toHaveBeenCalledOnce();
+    expect(await db.select().from(prices).orderBy(prices.data)).toMatchObject([
+      { data: "2026-12-13", taxaVenda: null },
+      { data: "2026-12-23", taxaVenda: "7.240000" },
+    ]);
+    expect(await update()).toEqual({ gravados: 2, avisos: [] });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(await db.select().from(prices).orderBy(prices.data)).toMatchObject([
+      { data: "2026-12-13", taxaCompra: null, taxaVenda: "0.000000" },
+      { data: "2026-12-23", taxaVenda: "7.240000" },
+    ]);
   });
 
   it("considera só saldo, avisa título ausente e preserva leitura parcial no timeout", async () => {
