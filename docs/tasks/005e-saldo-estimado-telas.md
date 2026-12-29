@@ -26,7 +26,7 @@ Dizer no gráfico da Visão geral e no histórico da aplicação quando um valor
 ### Visão geral
 
 - A dica do ponto mostra "Avaliação parcial", "Saldo estimado" ou "Avaliação parcial, com saldo estimado".
-- Só o ponto parcial tem o marcador colorido, como hoje. O estimado aparece na dica e numa nota sob o gráfico, quando houver algum no período: "Alguns meses usam saldos do Nubank calculados pelo CDI."
+- Só o ponto parcial tem o marcador colorido, no gráfico e na dica, como hoje. O estimado aparece na dica e numa nota sob o gráfico, quando houver algum no período: "Alguns meses usam saldos do Nubank calculados pelo CDI."
 - A legenda "Avaliação parcial" continua só quando houver ponto parcial.
 - "Variação no mês" e "Em 12 meses" não mudam.
 

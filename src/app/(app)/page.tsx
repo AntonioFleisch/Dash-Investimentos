@@ -9,7 +9,7 @@ import { getPortfolioDataset } from "@/lib/db/queries";
 import { addMonths, endOfMonth } from "@/lib/domain/dates";
 import { dimensions, filterValues, largestPositions, sortedAllocation, type SearchParams } from "@/lib/domain/filters";
 import { formatBRL, formatDate, formatPercent } from "@/lib/domain/format";
-import { assessedPatrimony, axisTicks, firstDataDate, patrimonyPoint, seriesDates, variationBetween, type SeriesRange } from "@/lib/domain/series";
+import { assessedPatrimony, firstDataDate, patrimonyPoint, seriesDates, variationBetween, type SeriesRange } from "@/lib/domain/series";
 import { valuePortfolio } from "@/lib/domain/valuation";
 import { defaultReferenceDate } from "@/lib/portfolio";
 import { getSelectedPortfolio } from "@/lib/portfolio-selection";
@@ -72,7 +72,6 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const period = periods.find((p) => p === params.periodo) ?? "12M";
   const dimension = dimensions.find((d) => d === params.alocacao) ?? "natureza";
   const history = seriesDates(period, date, first).map((day) => patrimonyPoint(ds, day));
-  const ticks = axisTicks(history);
   const variation = (start: string) => ({
     change: variationBetween(ds, start, date), beforeHistory: start < first,
   });
@@ -120,8 +119,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 href={{ pathname: "/", query: { periodo: p, alocacao: dimension } }}>{p === "TUDO" ? "Tudo" : p}</Link>)}
             </div>
           </div>
-          {ticks.length === 0 ? <p>Sem posições avaliadas no período.</p> : (
-            <HistoryChart ticks={ticks} points={history.map((p) => ({
+          {history.every((p) => p.patrimonio === null) ? <p>Sem posições avaliadas no período.</p> : (
+            <HistoryChart key={`${portfolio}-${period}`} points={history.map((p) => ({
               date: p.data, amount: p.patrimonio, status: p.parcial && p.patrimonio !== null ? "Avaliação parcial" : "",
             }))} />
           )}
@@ -131,7 +130,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <h2>Alocação</h2><DimensionSelect name="alocacao" value={dimension} />
           </div>
           {allocation.vazia ? <p>Sem base para alocação.</p> : (
-            <AllocationChart slices={allocation.fatias.map((slice) => ({
+            <AllocationChart key={`${portfolio}-${dimension}`} slices={allocation.fatias.map((slice) => ({
               name: label(slice.chave), amount: slice.valor, percent: slice.percentual,
               fill: colors[categories.indexOf(slice.chave)] ?? colors[0]!,
             }))} />
