@@ -102,3 +102,4 @@ Formato: data — decisão — motivo.
 - 2026-12-28 — Os lançamentos do último ano são importados mesmo sem o saldo da época — sem eles, o gráfico mostraria um salto falso no dia da primeira leitura; com eles, os meses anteriores aparecem como parciais.
 - 2026-12-28 — Renda fixa com saldo zero e sem movimentação depois dele é posição encerrada e sai da Carteira — ficava para sempre na lista com R$ 0,00.
 - 2026-12-28 — `connectors.tipo` vira texto — o Postgres não deixa usar um valor novo de enum na mesma transação, e o Drizzle aplica todas as migrations pendentes numa só. O conector novo passaria nos testes, com banco vazio, e falharia no Neon.
+- 2026-12-29 — O usuário pode desconsiderar uma posição (escolha do usuário) — nem tudo que as fontes trazem faz parte da carteira. Ela sai do patrimônio, dos gráficos e dos percentuais em todas as datas, continua visível numa lista à parte e continua sendo atualizada. A marca fica no ativo, e a importação não a altera.
