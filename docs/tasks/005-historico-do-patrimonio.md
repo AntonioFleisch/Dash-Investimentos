@@ -30,8 +30,10 @@ Conferido em 2026-12-29, com arquivos e conexão reais:
 | [005a](005a-envio-de-varios-extratos.md) | Enviar vários extratos, com a data tirada do nome | já |
 | [005b](005b-calculo-do-rdb.md) | Leitura do CDI e cálculo do saldo de um depósito numa data | já, em paralelo com a 005a |
 | [005c](005c-saldo-estimado-dados.md) | Coluna `estimado`, migration e avaliação | depois do merge da 004a |
-| [005d](005d-historico-do-nubank.md) | Gerar os saldos passados ao sincronizar | depois dos merges da 005b e da 005c |
+| [005d](005d-historico-do-nubank.md) | Gerar os saldos passados ao sincronizar | depois dos merges da 005b, da 005c e da 003d |
 | [005e](005e-saldo-estimado-telas.md) | Mostrar o que é estimado | depois do merge da 005c, em paralelo com a 005d |
+
+A 005d espera a [003d](003d-caixinhas-sincronizacao.md) porque o cálculo é feito uma vez só e grava o saldo de cada depósito, que é o que permite separar as caixinhas também nos meses passados.
 
 Nenhuma delas altera arquivo da 004b, da 004c ou da 004d.
 
