@@ -24,6 +24,7 @@ Guardar em cada ativo se ele deve ficar fora do patrimônio e aplicar isso em to
 - src/lib/domain/valuation.ts (alterar)
 - src/lib/domain/filters.ts (alterar)
 - src/lib/domain/series.ts (alterar)
+- src/lib/connectors/demo.ts (alterar, só `desconsiderado: false` em `asset()`: o tipo da linha do banco exige o campo)
 - tests/domain/valuation.test.ts, tests/domain/filters.test.ts, tests/domain/series.test.ts (acrescentar casos)
 - tests/connectors/persist-batch.test.ts, tests/db/queries.test.ts (acrescentar casos)
 
