@@ -18,7 +18,8 @@ A importação da B3, os RDBs do Nubank e os preços de mercado estão na spec 0
 ## Rentabilidade (adiada por decisão)
 - TWR neutralizando fluxos externos; avaliar MWR/TIR; comparar com CDI e IPCA no mesmo período; por carteira, instituição, classe e ativo; fluxos internos vs externos conforme o nível; proventos, taxas, transferências e eventos corporativos.
 - Pré-requisitos: histórico confiável de movimentações, avaliações em datas adequadas, fluxos externos identificados, índices históricos, reconciliação consistente.
-- Até lá, nenhum número de rentabilidade na interface.
+- Até lá, nenhum número de rentabilidade na interface, fora os do Tesouro Direto (docs/tasks/004-rentabilidade-tesouro.md).
+- Tesouro Direto: ganho ao ano, acima da inflação e depois do imposto; juros já recebidos somados ao ganho.
 
 ## Precificação de renda fixa
 - Curva contratual vs marcação a mercado; metodologias por classe; rendimento automático do RDB pelo CDI.
