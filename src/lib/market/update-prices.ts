@@ -28,6 +28,7 @@ async function listTargets(db: Db, today: IsoDate) {
     held: sql<boolean>`bool_or(${movements.held})`,
     start: sql<IsoDate | null>`least(min(${movements.first}), min(${balances.first}))`,
     first: min(prices.data), last: max(prices.data),
+    missingRates: sql<boolean>`count(*) filter (where ${prices.fonte} = 'tesouro' and ${prices.taxaVenda} is null) > 0`,
   }).from(assets)
     .leftJoin(movements, eq(movements.assetId, assets.id))
     .leftJoin(balances, eq(balances.assetId, assets.id))
@@ -109,7 +110,7 @@ async function treasuryPrices(targets: Target[], today: IsoDate) {
       avisos.push(`${asset.nome}: informe o vencimento para buscar o preço.`);
       continue;
     }
-    const resume = asset.first && asset.first <= asset.start ? asset.last : null;
+    const resume = !asset.missingRates && asset.first && asset.first <= asset.start ? asset.last : null;
     if (resume && resume >= yesterday) continue;
     const from = resume ?? addDays(asset.start, -10);
     pending.push({ asset, from, key: treasuryKey(asset.nome, asset.vencimento), maturity: asset.vencimento });
@@ -129,8 +130,8 @@ async function treasuryPrices(targets: Target[], today: IsoDate) {
       if (completo && !matches.length) {
         avisos.push(`O Tesouro não tem preço para ${asset.nome} com vencimento em ${formatDate(maturity)}. Use o nome oficial, como "Tesouro IPCA+ 2035".`);
       }
-      for (const { data, valor } of matches) {
-        rows.push({ assetId: asset.id, fonte: "tesouro", data, valor, moeda: "BRL" });
+      for (const { data, valor, taxaCompra, taxaVenda } of matches) {
+        rows.push({ assetId: asset.id, fonte: "tesouro", data, valor, taxaCompra, taxaVenda, moeda: "BRL" });
       }
     }
   } catch {
