@@ -115,6 +115,7 @@ export const transactions = pgTable("transactions", {
   precoUnitario: money("preco_unitario"),
   valor: money("valor"),
   taxas: money("taxas"),
+  taxaContratada: rate("taxa_contratada"),
   moeda: text("moeda").notNull(),
   fluxo: fluxo("fluxo").notNull(),
   transferRef: uuid("transfer_ref"),
@@ -164,6 +165,8 @@ export const prices = pgTable("prices", {
   valor: money("valor").notNull(),
   moeda: text("moeda").notNull(),
   fonte: text("fonte").notNull(),
+  taxaCompra: rate("taxa_compra"),
+  taxaVenda: rate("taxa_venda"),
 }, (t) => [
   primaryKey({ columns: [t.assetId, t.data, t.fonte] }),
   check("prices_valor", sql`${t.valor} >= 0`),

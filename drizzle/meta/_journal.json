@@ -36,6 +36,13 @@
       "when": 1798553924928,
       "tag": "0004_ativo_desconsiderado",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798556849072,
+      "tag": "0005_taxas_tesouro",
+      "breakpoints": true
     }
   ]
 }

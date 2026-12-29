@@ -90,7 +90,7 @@ export async function buildDemoDataset(): Promise<DemoDataset> {
     const sourceRef = "demo:" + (ds.transactions.length + 1);
     const t = {
       ...origin, id: uuid(sourceRef), accountId: account.id, assetId: a?.id ?? null,
-      data, tipo, quantidade, precoUnitario, valor, taxas: null, moeda: "BRL",
+      data, tipo, quantidade, precoUnitario, valor, taxas: null, taxaContratada: null, moeda: "BRL",
       fluxo: MOVEMENT_RULES[tipo].fluxo, transferRef, sourceRef, syncRunId: null,
       hash: transactionHash({ connectorId: "demo", accountId: account.id, sourceRef }),
     };

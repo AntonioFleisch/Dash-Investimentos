@@ -268,3 +268,19 @@ it("preserva a marca de desconsiderado e atualiza o saldo na reimportação", as
     assetId: asset!.id, saldoInformado: "18.0000000000",
   }]);
 });
+
+it("preserva a taxa contratada da compra ao reimportar o mesmo lote", async () => {
+  const lote = batch();
+  lote.ativos[0]!.classe = "tesouro";
+  lote.ativos[0]!.natureza = "renda_fixa";
+  lote.ativos[0]!.ticker = null;
+  await run(lote);
+  const [purchase] = await db.select().from(transactions);
+  expect(purchase?.taxaContratada).toBeNull();
+  await db.update(transactions).set({ taxaContratada: "7.12" }).where(eq(transactions.id, purchase!.id));
+
+  expect((await run(lote)).gravacao).toMatchObject({ novas: 0, existentes: 1 });
+  expect(await db.select().from(transactions)).toMatchObject([{
+    id: purchase!.id, taxaContratada: "7.120000",
+  }]);
+});

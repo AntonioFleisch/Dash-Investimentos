@@ -128,3 +128,25 @@ it("getPortfolioDataset devolve a marca de desconsiderado gravada no ativo", asy
   const ds = await queries.getPortfolioDataset(db, "pessoal", DEMO_ANCHOR_DATE);
   expect(ds.assets.find((a) => a.id === asset.id)?.desconsiderado).toBe(true);
 });
+
+it("getPortfolioDataset devolve as três taxas do Tesouro como strings decimais", async () => {
+  vi.mocked(requireSession).mockResolvedValue({ expiresAt: new Date() });
+  const account = await createAccount(db, accountInput.parse({ institutionId: "rico", descricao: "Conta" }));
+  const asset = await createAsset(db, assetInput.parse({
+    nome: "Tesouro IPCA+", classe: "tesouro", natureza: "renda_fixa", exposicao: "nacional", indexador: "ipca",
+  }));
+  const data = "2025-01-02";
+  const purchase = await createTransaction(db, transactionInput.parse({
+    accountId: account.id, assetId: asset.id, data, tipo: "compra", quantidade: "1", valor: "1000",
+  }));
+  await db.update(transactions).set({ taxaContratada: "7.12" }).where(eq(transactions.id, purchase.id));
+  await db.insert(prices).values({
+    assetId: asset.id, data, valor: "1000", moeda: "BRL", fonte: "tesouro", taxaCompra: "7.10", taxaVenda: "7.22",
+  });
+
+  const ds = await queries.getPortfolioDataset(db, "pessoal", data);
+  expect(ds.transactions.find((t) => t.id === purchase.id)?.taxaContratada).toBe("7.120000");
+  expect(ds.prices.find((p) => p.assetId === asset.id)).toMatchObject({
+    taxaCompra: "7.100000", taxaVenda: "7.220000",
+  });
+});
