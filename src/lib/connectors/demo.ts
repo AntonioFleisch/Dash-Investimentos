@@ -162,7 +162,7 @@ function addFixedIncomeSnapshots(ds: DemoDataset) {
       }
       ds.snapshots.push({
         ...origin, id: uuid("snapshot:" + a.id + ":" + data), data, assetId: a.id,
-        accountId: first.accountId, quantidade: null, saldoInformado: balance.toFixed(10),
+        accountId: first.accountId, quantidade: null, saldoInformado: balance.toFixed(10), estimado: false,
       });
       previous = data;
     }

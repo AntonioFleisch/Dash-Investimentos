@@ -37,6 +37,7 @@ export interface PositionValuation {
   status: ValuationStatus;
   dataValor: IsoDate | null;
   fonte: string | null;
+  estimada?: boolean;
   desatualizada: boolean;
   alertas: Alert[];
 }
@@ -142,6 +143,7 @@ function valueFixedIncome(
   p.dataValor = snapshot.data;
   p.fonte = snapshot.connectorId;
   setValue(p, snapshot.saldoInformado);
+  if (snapshot.estimado && p.valor !== null) p.estimada = true;
   markStale(p, refDate, FIXED_INCOME_STALE_DAYS);
 }
 
