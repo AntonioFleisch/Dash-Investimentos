@@ -35,7 +35,7 @@ function asset(key: string, nome: string, classe: AssetClasse, details: Partial<
   return {
     ticker: null, mercado: null, isin: null, emissor: null, vencimento: null, indexador: null,
     taxaContratada: null, percentualIndexador: null, spread: null, sourceId: null,
-    exposicao: "nacional", ...details, ...origin,
+    exposicao: "nacional", desconsiderado: false, ...details, ...origin,
     id: uuid("asset:" + key), nome, classe, natureza: suggestNatureza(classe), moeda: "BRL",
   };
 }
