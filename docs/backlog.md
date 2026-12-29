@@ -24,7 +24,7 @@ A importação da B3, os RDBs do Nubank e os preços de mercado estão na spec 0
 ## Precificação de renda fixa
 - Curva contratual vs marcação a mercado; metodologias por classe; rendimento automático do RDB pelo CDI.
 - Valor líquido do Tesouro, como o do RDB. Hoje o patrimônio soma o RDB já sem imposto com o Tesouro antes do imposto.
-- Saldo do RDB nos meses anteriores à primeira leitura, calculado pelos lançamentos e pelo CDI do Banco Central. Até lá, esses meses aparecem como parciais.
+- Saldo do RDB antes dos 12 meses que a Pluggy cobre, e o de RDB que não segue o CDI. Os 12 meses são da spec 005 (docs/tasks/005-historico-do-patrimonio.md).
 
 ## Reconciliação
 - Tela de divergências entre posição calculada e informada; duplicidade entre fontes.
