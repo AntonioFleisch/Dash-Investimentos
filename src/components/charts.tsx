@@ -18,7 +18,7 @@ function roundTicks(values: number[]): number[] {
   return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
 }
 
-export function HistoryChart({ points }: { points: Point[] }) {
+export function HistoryChart({ points }: { points: (Point & { estimated?: boolean })[] }) {
   const data = points.map((p) => ({ ...p, y: p.amount === null ? null : Number(p.amount) }));
   const ticks = roundTicks(data.map((p) => p.y ?? 0));
   const partial = points.some((p) => p.status);
@@ -41,16 +41,18 @@ export function HistoryChart({ points }: { points: Point[] }) {
             <YAxis ticks={ticks} tickFormatter={(n: number) => formatBRL(String(n))}
               domain={[ticks[0]!, ticks.at(-1)!]} width="auto" tickMargin={8} stroke="currentColor" axisLine={false} tickLine={false} />
             <Tooltip cursor={{ stroke: "var(--muted-foreground)" }} content={({ payload }) => {
-              const point: Point | undefined = payload[0]?.payload;
+              const point: (typeof points)[number] | undefined = payload[0]?.payload;
               return point && point.amount !== null ? (
                 <div className="rounded-lg border bg-card px-3 py-2 text-xs shadow-md">
                   {formatDate(point.date)}
                   <strong className="block text-sm text-foreground">{formatBRL(point.amount)}</strong>
                   {point.status && (
                     <span className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-full bg-[var(--partial)]" />{point.status}
+                      <span className="size-2 rounded-full bg-[var(--partial)]" />
+                      {point.estimated ? "Avaliação parcial, com saldo estimado" : point.status}
                     </span>
                   )}
+                  {point.estimated && !point.status && <span>Saldo estimado</span>}
                 </div>
               ) : null;
             }} />
@@ -70,6 +72,9 @@ export function HistoryChart({ points }: { points: Point[] }) {
         <span className="h-0.5 w-4 bg-[var(--series)]" />Patrimônio (R$)
         {partial && <><span className="ml-2 size-2 rounded-full bg-[var(--partial)]" />Avaliação parcial</>}
       </p>
+      {points.some((p) => p.estimated) && (
+        <p className="text-xs text-muted-foreground">Alguns meses usam saldos do Nubank calculados pelo CDI.</p>
+      )}
     </>
   );
 }

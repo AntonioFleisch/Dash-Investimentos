@@ -121,7 +121,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           </div>
           {history.every((p) => p.patrimonio === null) ? <p>Sem posições avaliadas no período.</p> : (
             <HistoryChart key={`${portfolio}-${period}`} points={history.map((p) => ({
-              date: p.data, amount: p.patrimonio, status: p.parcial && p.patrimonio !== null ? "Avaliação parcial" : "",
+              date: p.data, amount: p.patrimonio, estimated: p.estimado,
+              status: p.parcial && p.patrimonio !== null ? "Avaliação parcial" : "",
             }))} />
           )}
         </section>
