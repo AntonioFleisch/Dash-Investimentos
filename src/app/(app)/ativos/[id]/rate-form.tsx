@@ -31,7 +31,7 @@ export function RateForm({ transactionId, date, rate }: {
   }
 
   return (
-    <div className="min-w-0 space-y-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {editing ? (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="transactionId" value={transactionId} />
