@@ -148,6 +148,7 @@ export const positionSnapshots = pgTable("position_snapshots", {
   data: businessDate(),
   quantidade: quantity(),
   saldoInformado: money("saldo_informado"),
+  estimado: boolean("estimado").notNull().default(false),
   connectorId: connectorId(),
 }, (t) => [
   foreignKey({ columns: [t.portfolioId, t.accountId], foreignColumns: [accounts.portfolioId, accounts.id] }),

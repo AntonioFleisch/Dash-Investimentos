@@ -6,8 +6,10 @@ import { useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useReady } from "@/components/use-ready";
 import type { ActionResult } from "@/lib/action-result";
-import { B3_ACCEPTED_EXTENSION, B3_MAX_BYTES } from "@/lib/connectors/limits";
+import { B3_ACCEPTED_EXTENSION } from "@/lib/connectors/limits";
+import { todayInSaoPaulo } from "@/lib/domain/dates";
 import { deleteDemoData, syncConnector } from "./actions";
+import { batchProblem, positionDateFromName } from "./upload-batch";
 
 function Feedback({ result }: { result: ActionResult | null }) {
   if (!result) return null;
@@ -19,19 +21,49 @@ function Feedback({ result }: { result: ActionResult | null }) {
 export function UploadForm({ disabled, genericError }: { disabled: boolean; genericError: string }) {
   const ready = useReady();
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [result, setResult] = useState<ActionResult | null>(null);
+  type Row = { file: File; dataPosicao: string; result: ActionResult | null };
+  const [rows, setRows] = useState<Row[]>([]);
+  const [progress, setProgress] = useState<{ file: File; current: number; total: number } | null>(null);
+  const [feedback, setFeedback] = useState<ActionResult | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const locked = disabled || !!progress || !ready;
+  const remaining = rows.filter((row) => !row.result?.ok);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function selectFiles(files: FileList | null) {
+    const today = todayInSaoPaulo(new Date());
+    setRows(Array.from(files ?? [], (file) => ({
+      file, dataPosicao: positionDateFromName(file.name, today) ?? "", result: null,
+    })));
+    setFeedback(null);
+    setSubmitted(false);
+  }
+
+  function changeDate(file: File, dataPosicao: string) {
+    setRows(rows.map((row) => row.file === file ? { file, dataPosicao, result: null } : row));
+    setFeedback(null);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const file = data.get("arquivo");
-    if (file instanceof File && file.size > B3_MAX_BYTES) {
-      setResult({ ok: false, mensagem: "O arquivo excede o limite de 4 MB." });
+    if (locked || !remaining.length) return;
+    const problem = batchProblem(rows.map(({ file, dataPosicao }) => ({
+      nome: file.name, tamanho: file.size, dataPosicao,
+    })));
+    if (problem) {
+      setFeedback({ ok: false, mensagem: problem });
       return;
     }
-    setResult(null);
-    startTransition(async () => {
+
+    setFeedback(null);
+    // A data vazia vem antes das datas ISO. A lista na tela mantém a ordem da escolha.
+    const queue = remaining.sort((a, b) => a.dataPosicao.localeCompare(b.dataPosicao));
+    let imported = rows.length - queue.length;
+    for (const [index, { file, dataPosicao }] of queue.entries()) {
+      setProgress({ file, current: index + 1, total: queue.length });
+      const data = new FormData();
+      data.set("arquivo", file);
+      data.set("dataPosicao", dataPosicao);
+      let result: ActionResult;
       try {
         const response = await fetch("/conexoes/b3/upload", { method: "POST", body: data, redirect: "manual" });
         if (response.type === "opaqueredirect") {
@@ -39,37 +71,61 @@ export function UploadForm({ disabled, genericError }: { disabled: boolean; gene
           return;
         }
         const body = await response.json();
-        setResult(typeof body?.mensagem === "string"
+        result = typeof body?.mensagem === "string"
           ? { ok: response.ok && body.resultado === "sucesso", mensagem: body.mensagem }
-          : { ok: false, mensagem: genericError });
-        router.refresh();
+          : { ok: false, mensagem: genericError };
       } catch {
-        setResult({ ok: false, mensagem: genericError });
+        result = { ok: false, mensagem: genericError };
       }
-    });
+      if (result.ok) imported++;
+      setRows((current) => current.map((row) => row.file === file ? { ...row, result } : row));
+    }
+    const complete = imported === rows.length;
+    setProgress(null);
+    setSubmitted(true);
+    if (rows.length > 1) {
+      setFeedback({
+        ok: complete,
+        mensagem: `${imported} de ${rows.length} arquivos importados.${complete ? "" : " Veja os erros na lista."}`,
+      });
+    }
+    router.refresh();
   }
 
+  let label = rows.length > 1 ? `Enviar ${rows.length} arquivos` : "Enviar arquivo";
+  if (submitted && remaining.length) label = "Enviar os que faltam";
+  if (progress) label = `Enviando ${progress.current} de ${progress.total}…`;
+
   return (
-    <form onSubmit={submit} className="space-y-2">
-      <label htmlFor="arquivo" className="block text-xs font-medium">Extrato B3 (.xlsx, até 4 MB)</label>
-      <input id="arquivo" name="arquivo" type="file" accept={B3_ACCEPTED_EXTENSION} required
-        disabled={disabled || pending || !ready} onChange={() => setResult(null)}
+    <form onSubmit={submit} className="space-y-2 wrap-anywhere">
+      <label htmlFor="arquivo" className="block text-xs font-medium">Extratos B3 (.xlsx, até 4 MB cada)</label>
+      <input id="arquivo" name="arquivo" type="file" accept={B3_ACCEPTED_EXTENSION} multiple required
+        disabled={locked} onChange={(event) => selectFiles(event.target.files)}
         className="control block w-full min-w-0 truncate file:mr-2 file:font-semibold disabled:opacity-50" />
-      <label htmlFor="dataPosicao" className="block text-xs font-medium">
-        Data da posição (só para o extrato de Posição)
-      </label>
       <p id="ajudaDataPosicao" className="text-xs text-muted-foreground">
-        Use a data escolhida no filtro do site da B3. O arquivo não a informa.
+        A data só vale para o extrato de Posição. Em arquivos chamados jun25, ela é preenchida com o último dia útil do mês. Confira se é a mesma que você escolheu no site da B3.
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <input id="dataPosicao" name="dataPosicao" type="date" aria-describedby="ajudaDataPosicao"
-          disabled={disabled || pending || !ready} onChange={() => setResult(null)}
-          className="control min-w-0 flex-1 basis-44 disabled:opacity-50 dark:scheme-dark" />
-        <Button type="submit" disabled={disabled || pending || !ready}>
-          <Upload aria-hidden />{pending ? "Enviando…" : "Enviar arquivo"}
-        </Button>
-      </div>
-      <Feedback result={result} />
+      {rows.length > 0 && (
+        <ul className="divide-y">
+          {rows.map(({ file, dataPosicao, result }, index) => (
+            <li key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-2">
+              <span className="font-medium">{file.name}</span>
+              <input name="dataPosicao" type="date" aria-label={`Data da posição de ${file.name}`}
+                aria-describedby="ajudaDataPosicao" value={dataPosicao} disabled={locked}
+                onChange={(event) => changeDate(file, event.target.value)}
+                className="control min-w-0 disabled:opacity-50 dark:scheme-dark" />
+              <div className="col-span-full min-w-0 text-xs text-muted-foreground">
+                {progress?.file === file ? <p role="status">Enviando…</p>
+                  : result ? <Feedback result={result} /> : "Aguardando envio"}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button type="submit" disabled={locked || (rows.length > 0 && !remaining.length)}>
+        <Upload aria-hidden />{label}
+      </Button>
+      <Feedback result={feedback} />
     </form>
   );
 }

@@ -30,7 +30,7 @@ export type ImportedTransaction = {
   tipo: Exclude<TipoMovimentacao, "transferencia">;
 } & Pick<Transaction, "data" | "quantidade" | "precoUnitario" | "valor" | "taxas" | "moeda">;
 export type ImportedPosition = { conta: string; ativo: string } &
-  Pick<Snapshot, "data" | "quantidade" | "saldoInformado">;
+  Pick<Snapshot, "data" | "quantidade" | "saldoInformado" | "estimado">;
 export type ImportedPrice = { ativo: string; fonte: PriceSource } &
   Pick<Price, "data" | "valor" | "moeda">;
 

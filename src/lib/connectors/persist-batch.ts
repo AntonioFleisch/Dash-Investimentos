@@ -173,7 +173,10 @@ export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): P
       ...row, id: randomUUID(), portfolioId, connectorId, accountId: accountIds.get(conta)!, assetId: assetIds.get(ativo)!,
     }))).onConflictDoUpdate({
       target: [positionSnapshots.accountId, positionSnapshots.assetId, positionSnapshots.data, positionSnapshots.connectorId],
-      set: { quantidade: sql`excluded.quantidade`, saldoInformado: sql`excluded.saldo_informado` },
+      set: {
+        quantidade: sql`excluded.quantidade`, saldoInformado: sql`excluded.saldo_informado`,
+        estimado: sql`excluded.estimado`,
+      },
     });
   }
   await savePrices(tx, lote.precos.map(({ ativo, ...row }) => ({ ...row, assetId: assetIds.get(ativo)! })));
