@@ -1,7 +1,7 @@
 import type { Db } from "@/lib/db/create";
 import type { NewAsset } from "@/lib/db/schema";
 import type {
-  ConnectorId, InstitutionId, IsoDate, PortfolioId, Price, PriceSource, Snapshot, TipoMovimentacao, Transaction,
+  ConnectorId, DecimalString, InstitutionId, IsoDate, PortfolioId, Price, PriceSource, Snapshot, TipoMovimentacao, Transaction,
 } from "@/lib/domain/types";
 
 export type Capacidade = "nao_implementado" | "nao_configurado" | "disponivel";
@@ -26,15 +26,26 @@ export type ImportedAsset = { chave: string } &
 export type ImportedTransaction = {
   conta: string;
   ativo: string | null;
+  deposito?: string;
   sourceRef: string;
   tipo: Exclude<TipoMovimentacao, "transferencia">;
 } & Pick<Transaction, "data" | "quantidade" | "precoUnitario" | "valor" | "taxas" | "moeda">;
-export type ImportedPosition = { conta: string; ativo: string } &
+export type ImportedPosition = { deposito?: string; conta: string; ativo: string } &
   Pick<Snapshot, "data" | "quantidade" | "saldoInformado" | "estimado">;
 export type ImportedPrice = { ativo: string; fonte: PriceSource } &
   Pick<Price, "data" | "valor" | "moeda">;
 
+export interface ImportedDeposit {
+  chave: string;              // id da aplicação na Pluggy
+  conta: string;
+  ativo: string;              // a linha sem caixinha
+  emissao: IsoDate | null;
+  aplicado: DecimalString | null;
+  caixinhaId: string | null;  // só vale para depósito que ainda não está no banco
+}
+
 export interface ImportBatch {
+  depositos?: ImportedDeposit[];
   contas: ImportedAccount[];
   ativos: ImportedAsset[];
   transacoes: ImportedTransaction[];

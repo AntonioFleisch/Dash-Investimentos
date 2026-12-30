@@ -91,7 +91,7 @@ export async function buildDemoDataset(): Promise<DemoDataset> {
     const t = {
       ...origin, id: uuid(sourceRef), accountId: account.id, assetId: a?.id ?? null,
       data, tipo, quantidade, precoUnitario, valor, taxas: null, taxaContratada: null, moeda: "BRL",
-      fluxo: MOVEMENT_RULES[tipo].fluxo, transferRef, sourceRef, syncRunId: null,
+      fluxo: MOVEMENT_RULES[tipo].fluxo, transferRef, sourceRef, syncRunId: null, depositId: null,
       hash: transactionHash({ connectorId: "demo", accountId: account.id, sourceRef }),
     };
     const errors = validateTransaction(t, a);

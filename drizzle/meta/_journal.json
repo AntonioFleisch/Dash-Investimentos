@@ -50,6 +50,13 @@
       "when": 1798561278022,
       "tag": "0006_saldo_estimado",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798646945385,
+      "tag": "0007_caixinhas_nubank",
+      "breakpoints": true
     }
   ]
 }

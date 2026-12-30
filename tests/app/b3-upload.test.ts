@@ -20,7 +20,7 @@ beforeAll(async () => { db = await createTestDb(); }, 60000);
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.mocked(getDb).mockReturnValue(db);
-  await db.execute(sql`truncate transactions, position_snapshots, prices, accounts, assets, sync_runs`);
+  await db.execute(sql`truncate deposit_balances, deposits, boxes, transactions, position_snapshots, prices, accounts, assets, sync_runs`);
 });
 afterEach(() => {
   vi.useRealTimers();

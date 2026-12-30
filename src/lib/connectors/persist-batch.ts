@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { and, eq, exists, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db/create";
 import { savePrices } from "@/lib/db/save-prices";
-import { accounts, assets, portfolios, positionSnapshots, transactions } from "@/lib/db/schema";
+import { rebuildDepositLines } from "@/lib/db/deposit-lines";
+import { accounts, assets, depositBalances, deposits, portfolios, positionSnapshots, transactions } from "@/lib/db/schema";
 import { validateClassification } from "@/lib/domain/classification";
 import { transactionHash } from "@/lib/domain/identity";
 import { MOVEMENT_RULES, validateTransaction } from "@/lib/domain/movements";
@@ -34,17 +35,24 @@ function validateBatch(lote: ImportBatch, connectorId: ConnectorId) {
   checkUnique(lote.contas, (a) => [a.chave]);
   checkUnique(lote.ativos, (a) => [a.chave]);
   checkUnique(lote.transacoes, (t) => [t.conta, t.sourceRef]);
-  checkUnique(lote.posicoes, (p) => [p.conta, p.ativo, p.data]);
+  checkUnique(lote.depositos ?? [], (d) => [d.chave]);
+  checkUnique(lote.posicoes, (p) => [p.conta, p.ativo, p.data, p.deposito ?? ""]);
   checkUnique(lote.precos, (p) => [p.ativo, p.data, p.fonte]);
 
   const accountKeys = new Set(lote.contas.map((a) => a.chave));
   const byKey = new Map(lote.ativos.map((a) => [a.chave, a]));
+  const depositKeys = new Set(lote.depositos?.map((d) => d.chave));
+  const depositAccounts = new Set(lote.depositos?.map((d) => d.conta));
+  for (const d of lote.depositos ?? []) {
+    if (!accountKeys.has(d.conta) || !byKey.has(d.ativo)) throw new Error("Referência ausente no lote.");
+  }
   for (const asset of lote.ativos) {
     if (validateClassification({ ...asset, indexador: asset.indexador ?? null }).length) {
       throw new Error("Classificação inválida no lote.");
     }
   }
   for (const t of lote.transacoes) {
+    if (t.deposito !== undefined && !depositKeys.has(t.deposito)) throw new Error("Depósito ausente no lote.");
     const asset = t.ativo === null ? null : byKey.get(t.ativo);
     if (!accountKeys.has(t.conta) || asset === undefined) throw new Error("Referência ausente no lote.");
     // Antes de inserir, as chaves da origem fazem o papel dos IDs do banco.
@@ -55,6 +63,7 @@ function validateBatch(lote: ImportBatch, connectorId: ConnectorId) {
     if (errors.length) throw new Error("Movimentação inválida no lote.");
   }
   for (const p of lote.posicoes) {
+    if (p.deposito === undefined && depositAccounts.has(p.conta)) throw new Error("Posição sem depósito no lote.");
     if (!accountKeys.has(p.conta) || !byKey.has(p.ativo)) throw new Error("Referência ausente no lote.");
   }
   for (const p of lote.precos) {
@@ -156,19 +165,54 @@ export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): P
   }
   const accountIds = await loadIds(tx, accounts, origin, lote.contas.map((a) => a.chave));
   const assetIds = await loadIds(tx, assets, origin, lote.ativos.map((a) => a.chave));
+  const depositIds = lote.depositos?.map((d) => d.chave) ?? [];
+  for (const block of chunks(lote.depositos ?? [])) {
+    await tx.insert(deposits).values(block.map((d) => ({
+      id: d.chave, portfolioId, accountId: accountIds.get(d.conta)!, assetId: assetIds.get(d.ativo)!,
+      boxId: d.caixinhaId, emissao: d.emissao, aplicado: d.aplicado,
+    }))).onConflictDoUpdate({
+      target: deposits.id,
+      setWhere: eq(deposits.portfolioId, portfolioId),
+      set: {
+        assetId: sql`excluded.asset_id`,
+        emissao: sql`coalesce(${deposits.emissao}, excluded.emissao)`,
+        aplicado: sql`coalesce(${deposits.aplicado}, excluded.aplicado)`,
+      },
+    });
+  }
   let novas = 0;
   for (const block of chunks(lote.transacoes)) {
-    const created = await tx.insert(transactions).values(block.map(({ conta, ativo, ...row }) => {
+    const rows = block.map(({ conta, ativo, deposito, ...row }) => {
       const accountId = accountIds.get(conta)!;
       return {
         ...row, ...origin, id: randomUUID(), accountId, assetId: ativo === null ? null : assetIds.get(ativo)!,
-        fluxo: MOVEMENT_RULES[row.tipo].fluxo,
+        depositId: deposito ?? null, fluxo: MOVEMENT_RULES[row.tipo].fluxo,
         hash: transactionHash({ connectorId, accountId, sourceRef: row.sourceRef }),
       };
-    })).onConflictDoNothing({ target: transactions.hash }).returning({ id: transactions.id });
+    });
+    const created = await tx.insert(transactions).values(rows)
+      .onConflictDoNothing({ target: transactions.hash }).returning({ id: transactions.id });
+    const inserted = new Set(created.map((row) => row.id));
+    for (const row of rows) {
+      if (!row.depositId || inserted.has(row.id)) continue;
+      await tx.update(transactions).set({ depositId: row.depositId }).where(and(
+        eq(transactions.hash, row.hash),
+        or(sql`${transactions.depositId} is null`, inArray(transactions.depositId, depositIds)),
+      ));
+    }
     novas += created.length;
   }
-  for (const block of chunks(lote.posicoes)) {
+  const ordinary = lote.posicoes.filter((p) => p.deposito === undefined);
+  const balances = lote.posicoes.filter((p) => p.deposito !== undefined);
+  for (const block of chunks(balances)) {
+    await tx.insert(depositBalances).values(block.map((p) => ({
+      depositId: p.deposito!, data: p.data, saldo: p.saldoInformado, estimado: p.estimado,
+    }))).onConflictDoUpdate({
+      target: [depositBalances.depositId, depositBalances.data],
+      set: { saldo: sql`excluded.saldo`, estimado: sql`excluded.estimado` },
+    });
+  }
+  for (const block of chunks(ordinary)) {
     await tx.insert(positionSnapshots).values(block.map(({ conta, ativo, ...row }) => ({
       ...row, id: randomUUID(), portfolioId, connectorId, accountId: accountIds.get(conta)!, assetId: assetIds.get(ativo)!,
     }))).onConflictDoUpdate({
@@ -180,8 +224,9 @@ export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): P
     });
   }
   await savePrices(tx, lote.precos.map(({ ativo, ...row }) => ({ ...row, assetId: assetIds.get(ativo)! })));
+  const lines = lote.depositos ? await rebuildDepositLines(tx, portfolioId) : 0;
   return {
-    novas, existentes: lote.transacoes.length - novas, posicoes: lote.posicoes.length,
+    novas, existentes: lote.transacoes.length - novas, posicoes: ordinary.length + lines,
     precos: lote.precos.length, repetidos: await repeatedAssets(tx, origin, lote),
   };
 }

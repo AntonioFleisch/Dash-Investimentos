@@ -6,7 +6,7 @@ import { describeImport, persistBatch } from "@/lib/connectors/persist-batch";
 import { getConnector } from "@/lib/connectors/registry";
 import { runConnector } from "@/lib/connectors/sync-runs";
 import type { Db } from "@/lib/db/create";
-import { accounts, assets, positionSnapshots, prices, syncRuns, transactions } from "@/lib/db/schema";
+import { accounts, assets, boxes, deposits, depositBalances, positionSnapshots, prices, syncRuns, transactions } from "@/lib/db/schema";
 import { transactionHash } from "@/lib/domain/identity";
 import { createTestDb } from "../helpers/db";
 
@@ -17,7 +17,7 @@ const data = "2026-01-10";
 
 beforeAll(async () => { db = await createTestDb(); }, 60000);
 beforeEach(async () => {
-  await db.execute(sql`truncate transactions, position_snapshots, prices, accounts, assets, sync_runs`);
+  await db.execute(sql`truncate deposit_balances, deposits, boxes, transactions, position_snapshots, prices, accounts, assets, sync_runs`);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -304,4 +304,76 @@ it("substitui o saldo estimado pelo lido na mesma data e remove a marca", async 
 it("grava estimado como false quando o lote omite a marca", async () => {
   await run(batch());
   expect(await db.select().from(positionSnapshots)).toMatchObject([{ estimado: false }]);
+});
+
+function depositBatch(): ImportBatch {
+  const lote = batch();
+  const chave = randomUUID();
+  lote.precos = [];
+  lote.depositos = [{ conta: "a", ativo: "x", chave, caixinhaId: null, emissao: null, aplicado: null }];
+  lote.transacoes[0]!.deposito = chave;
+  lote.posicoes[0] = { conta: "a", ativo: "x", deposito: chave, data, quantidade: null, saldoInformado: "15" };
+  return lote;
+}
+
+it("preenche dados uma vez e preserva conta e caixinha ao mudar a aplicação", async () => {
+  const lote = depositBatch();
+  const boxId = randomUUID();
+  await db.insert(boxes).values({ id: boxId, portfolioId: origin.portfolioId, nome: "Teste" });
+  const deposit = lote.depositos![0]!;
+  deposit.caixinhaId = boxId;
+  await run(lote);
+  const [initial] = await db.select().from(deposits);
+  lote.contas.push({ ...lote.contas[0]!, chave: "b" });
+  lote.ativos.push({ ...lote.ativos[0]!, chave: "y" });
+  Object.assign(deposit, { conta: "b", ativo: "y", caixinhaId: null, emissao: data, aplicado: "10" });
+  await run(lote);
+  const [updated] = await db.select().from(deposits);
+  expect(updated!.assetId).not.toBe(initial!.assetId);
+  expect(updated).toMatchObject({ accountId: initial!.accountId, boxId, emissao: data, aplicado: "10.0000000000" });
+  Object.assign(deposit, { emissao: "2026-01-01", aplicado: "20" });
+  await run(lote);
+  expect(await db.select().from(deposits)).toEqual([updated]);
+});
+
+it("liga o lançamento antigo e preserva o vínculo quando o depósito sai do lote", async () => {
+  const lote = depositBatch();
+  const { syncRunId } = await run(batch());
+  const save = (input: ImportBatch) => db.transaction((tx) => persistBatch(tx, { ...origin, syncRunId }, input));
+  const first = await save(lote);
+  expect(first).toMatchObject({ novas: 0, existentes: 1, posicoes: 1 });
+  const [linked] = await db.select().from(transactions);
+  expect(linked!.depositId).toBe(lote.depositos![0]!.chave);
+  const other = depositBatch();
+  other.posicoes[0]!.saldoInformado = "0";
+  other.posicoes.push({ ...lote.posicoes[0]!, saldoInformado: "21", estimado: true });
+  other.contas.push({ ...lote.contas[0]!, chave: "b" });
+  other.posicoes.push({ ...batch().posicoes[0]!, conta: "b" });
+  const next = await save(other);
+  expect(next).toMatchObject({ novas: 0, existentes: 1, posicoes: 2 });
+  expect(await db.select().from(transactions)).toEqual([linked]);
+  expect(await db.select().from(depositBalances).where(eq(depositBalances.depositId, linked!.depositId!)))
+    .toMatchObject([{ saldo: "21.0000000000", estimado: true }]);
+  expect(await db.select().from(positionSnapshots).where(eq(positionSnapshots.accountId, linked!.accountId)))
+    .toMatchObject([{ saldoInformado: "21.0000000000", estimado: true }]);
+});
+
+const invalidDeposits: [string, (lote: ImportBatch) => void][] = [
+  ["depósito repetido", (b) => b.depositos!.push(b.depositos![0]!)],
+  ["conta ausente", (b) => { b.depositos![0]!.conta = "outra"; }],
+  ["ativo ausente", (b) => { b.depositos![0]!.ativo = "outro"; }],
+  ["depósito ausente na movimentação", (b) => { b.transacoes[0]!.deposito = randomUUID(); }],
+  ["posição sem depósito", (b) => { delete b.posicoes[0]!.deposito; }],
+  ["posição repetida", (b) => b.posicoes.push(b.posicoes[0]!)],
+];
+
+it.each(invalidDeposits)("recusa antes da escrita no lote com depósitos: %s", async (_, change) => {
+  const lote = depositBatch();
+  change(lote);
+  const insert = vi.spyOn(db, "insert");
+  await expect(persistBatch(db, { ...origin, syncRunId: randomUUID() }, lote)).rejects.toThrow(/no lote/);
+  expect(insert).not.toHaveBeenCalled();
+  expect(await counts()).toEqual([0, 0, 0, 0, 0]);
+  expect(await db.$count(deposits)).toBe(0);
+  expect(await db.$count(depositBalances)).toBe(0);
 });

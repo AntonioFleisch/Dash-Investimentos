@@ -102,11 +102,45 @@ export const assets = pgTable("assets", {
   check("assets_indexador_rf", sql`${t.natureza} = 'renda_fixa' OR ${t.indexador} IS NULL`),
 ]);
 
+export const boxes = pgTable("boxes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: portfolioId(),
+  nome: text("nome").notNull(),
+}, (t) => [unique().on(t.portfolioId, t.id), unique().on(t.portfolioId, t.nome)]);
+
+// id é o da aplicação na Pluggy; asset_id, a linha sem caixinha.
+export const deposits = pgTable("deposits", {
+  id: uuid("id").primaryKey(),
+  portfolioId: portfolioId(),
+  accountId: uuid("account_id").notNull(),
+  assetId: uuid("asset_id").notNull(),
+  boxId: uuid("box_id"),
+  emissao: date("emissao", { mode: "string" }),
+  aplicado: money("aplicado"),
+}, (t) => [
+  unique().on(t.portfolioId, t.id),
+  foreignKey({ columns: [t.portfolioId, t.accountId], foreignColumns: [accounts.portfolioId, accounts.id] }),
+  foreignKey({ columns: [t.portfolioId, t.assetId], foreignColumns: [assets.portfolioId, assets.id] }),
+  foreignKey({ columns: [t.portfolioId, t.boxId], foreignColumns: [boxes.portfolioId, boxes.id] }),
+]);
+
+// saldo nulo: o depósito existia nessa data, e o valor não é conhecido.
+export const depositBalances = pgTable("deposit_balances", {
+  depositId: uuid("deposit_id").notNull().references(() => deposits.id),
+  data: businessDate(),
+  saldo: money("saldo"),
+  estimado: boolean("estimado").notNull().default(false),
+}, (t) => [
+  primaryKey({ columns: [t.depositId, t.data] }),
+  check("deposit_balances_saldo", sql`${t.saldo} >= 0`),
+]);
+
 export const transactions = pgTable("transactions", {
   id: uuid("id").primaryKey(),
   portfolioId: text("portfolio_id").notNull(),
   accountId: uuid("account_id").notNull(),
   assetId: uuid("asset_id"),
+  depositId: uuid("deposit_id"),
   connectorId: connectorId(),
   syncRunId: uuid("sync_run_id").references(() => syncRuns.id),
   data: businessDate(),
@@ -124,6 +158,7 @@ export const transactions = pgTable("transactions", {
 }, (t) => [
   foreignKey({ columns: [t.portfolioId, t.accountId], foreignColumns: [accounts.portfolioId, accounts.id] }),
   foreignKey({ columns: [t.portfolioId, t.assetId], foreignColumns: [assets.portfolioId, assets.id] }),
+  foreignKey({ columns: [t.portfolioId, t.depositId], foreignColumns: [deposits.portfolioId, deposits.id] }),
   index("transactions_portfolio_data").on(t.portfolioId, t.data),
   check("transactions_valor", sql`${t.valor} >= 0`),
   check("transactions_taxas", sql`${t.taxas} >= 0`),
