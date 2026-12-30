@@ -192,13 +192,19 @@ export async function persistBatch(tx: Db, origin: Origin, lote: ImportBatch): P
     });
     const created = await tx.insert(transactions).values(rows)
       .onConflictDoNothing({ target: transactions.hash }).returning({ id: transactions.id });
-    const inserted = new Set(created.map((row) => row.id));
-    for (const row of rows) {
-      if (!row.depositId || inserted.has(row.id)) continue;
-      await tx.update(transactions).set({ depositId: row.depositId }).where(and(
-        eq(transactions.hash, row.hash),
-        or(sql`${transactions.depositId} is null`, inArray(transactions.depositId, depositIds)),
-      ));
+    if (created.length < rows.length) {
+      const inserted = new Set(created.map((row) => row.id));
+      const links = rows.filter((row) => row.depositId && !inserted.has(row.id));
+      if (links.length) {
+        const values = links.map((row) => sql`(${row.hash}::text, ${row.depositId}::uuid)`);
+        await tx.execute(sql`
+          update transactions set deposit_id = incoming.deposit_id
+          from (values ${sql.join(values, sql`, `)}) as incoming(hash, deposit_id)
+          where transactions.hash = incoming.hash
+            and transactions.deposit_id is distinct from incoming.deposit_id
+            and (transactions.deposit_id is null or ${inArray(transactions.depositId, depositIds)})
+        `);
+      }
     }
     novas += created.length;
   }

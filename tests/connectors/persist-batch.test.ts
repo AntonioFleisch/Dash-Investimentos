@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import { PglitePreparedQuery } from "drizzle-orm/pglite";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { emptyResult, type ConnectorContext, type ConnectorResult, type ImportBatch } from "@/lib/connectors/base";
 import { describeImport, persistBatch } from "@/lib/connectors/persist-batch";
@@ -376,4 +377,25 @@ it.each(invalidDeposits)("recusa antes da escrita no lote com depósitos: %s", a
   expect(await counts()).toEqual([0, 0, 0, 0, 0]);
   expect(await db.$count(deposits)).toBe(0);
   expect(await db.$count(depositBalances)).toBe(0);
+});
+it("mantém o número de consultas na segunda leitura de um bloco de movimentações", async () => {
+  const { syncRunId } = await run(batch());
+  const queries = vi.spyOn(PglitePreparedQuery.prototype, "execute");
+  async function secondRead(size: number) {
+    const lote = depositBatch();
+    const movement = lote.transacoes[0]!;
+    lote.transacoes = Array.from({ length: size }, (_, index) => ({
+      ...movement, sourceRef: `bloco-${size}-${index}`,
+    }));
+    const save = () => db.transaction((tx) => persistBatch(tx, { ...origin, syncRunId }, lote));
+    await save();
+    queries.mockClear();
+    const result = await save();
+    expect(result).toMatchObject({ novas: 0, existentes: size });
+    return queries.mock.calls.length;
+  }
+
+  const small = await secondRead(2);
+  expect(small).toBeGreaterThan(0);
+  expect(await secondRead(50)).toBe(small);
 });
